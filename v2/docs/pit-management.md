@@ -73,7 +73,7 @@ Practice and qualifying sessions are there to calibrate before the race. Calibra
 - Saving puts the factors on the car, so the race starts from them. Fills to full during the race still correct them.
 - A channel left blank is not changed. A factor below 0.70 or above 1.40 is flagged as a likely typo but can still be saved.
 
-The calibration does not touch the full-tank range or the level sender. In a race, the offer to keep corrected values on the car still appears when the race is over.
+The calibration only sets the channel factors. It does not set the full-tank range, which is decided: the range is learned from fills to full during the race. It does not touch the level sender either. In a race, the offer to keep corrected values on the car still appears when the race is over.
 
 The Red Mist link follows the old implementation (`services/cloud/Cloud.Shared/Database/Models/Race.cs`, `ui/race-management-cloud/src/app/settings/races`, ADR-0008):
 
