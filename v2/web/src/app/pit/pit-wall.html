@@ -574,7 +574,7 @@
               <option value="same">Same driver ({{ d.driverBefore }})</option>
             }
             @for (id of car.driverIds; track id) {
-              @for (drv of store.drivers; track drv.id) {
+              @for (drv of store.drivers(); track drv.id) {
                 @if (drv.id === id) {
                   <option [value]="drv.id">{{ drv.name }}</option>
                 }

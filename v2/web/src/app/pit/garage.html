@@ -1,0 +1,293 @@
+<header class="top">
+  <div>
+    <h1>Garage</h1>
+    <div class="k">
+      The team's cars and drivers, used at every event. Mock data, kept in the browser until there
+      is a backend.
+    </div>
+  </div>
+</header>
+
+<section class="event">
+  <div class="head">
+    <h2>Cars</h2>
+    <button type="button" class="primary" (click)="editCar(null)">Add car</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Car</th>
+        <th scope="col">Tank</th>
+        <th scope="col">Full-tank range</th>
+        <th scope="col">Reserve</th>
+        <th scope="col">Fuel channels</th>
+        <th scope="col">Usual drivers</th>
+        <th scope="col"><span class="sr">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (car of store.cars(); track car.id) {
+        <tr>
+          <th scope="row">
+            #{{ car.number }}
+            @if (car.name) {
+              <span class="tag">{{ car.name }}</span>
+            }
+          </th>
+          <td>{{ car.fuel.tankCapacityGal }} gal</td>
+          <td>{{ car.fuel.baselineRangeMinutes.toFixed(0) }} min</td>
+          <td>{{ car.fuel.reserveMinutes }} min</td>
+          <td>{{ channelsLabel(car) }}</td>
+          <td>{{ driverNames(car.driverIds) }}</td>
+          <td class="acts">
+            <button type="button" (click)="editCar(car)">Edit</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section class="event">
+  <div class="head">
+    <h2>Drivers</h2>
+    <button type="button" class="primary" (click)="editDriver(null)">Add driver</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Driver</th>
+        <th scope="col">Fuel factor</th>
+        <th scope="col">Usual car</th>
+        <th scope="col"><span class="sr">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (drv of store.drivers(); track drv.id) {
+        <tr>
+          <th scope="row">{{ drv.name }}</th>
+          <td>×{{ drv.fuelFactor.toFixed(2) }}</td>
+          <td>{{ usualCars(drv.id) }}</td>
+          <td class="acts">
+            <button type="button" (click)="editDriver(drv)">Edit</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+@if (carDraft(); as d) {
+  <dialog appModal class="modal" aria-labelledby="car-title" (closed)="carDraft.set(null)">
+    <header>
+      <h2 id="car-title">{{ d.id ? 'Edit car' : 'Add car' }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="carDraft.set(null)">✕</button>
+    </header>
+    <form class="form" (ngSubmit)="saveCar()">
+      <div class="pair">
+        <label>
+          <span class="k">Number</span>
+          <input
+            type="text"
+            name="number"
+            class="short"
+            maxlength="6"
+            autofocus
+            [(ngModel)]="d.number"
+          />
+        </label>
+        <label>
+          <span class="k">Name (optional)</span>
+          <input type="text" name="name" maxlength="50" [(ngModel)]="d.name" />
+        </label>
+      </div>
+
+      <fieldset>
+        <legend>Fuel</legend>
+        <div class="pair">
+          <label>
+            <span class="k">Tank size (gal)</span>
+            <input
+              type="number"
+              name="tank"
+              class="short"
+              min="0"
+              step="0.1"
+              [(ngModel)]="d.tank"
+            />
+          </label>
+          <label>
+            <span class="k">Full-tank range (min)</span>
+            <input
+              type="number"
+              name="range"
+              class="short"
+              min="0"
+              step="1"
+              [(ngModel)]="d.range"
+            />
+          </label>
+          <label>
+            <span class="k">Reserve (min)</span>
+            <input
+              type="number"
+              name="reserve"
+              class="short"
+              min="0"
+              step="1"
+              [(ngModel)]="d.reserve"
+            />
+          </label>
+        </div>
+        <small
+          >The range is at green-flag pace. It is a starting value, corrected from fills to full
+          during a race.</small
+        >
+      </fieldset>
+
+      <fieldset>
+        <legend>Fuel channels on the car</legend>
+        @for (c of d.channels; track c.kind) {
+          <div class="car">
+            <label class="check wide">
+              <input type="checkbox" [name]="'ch-' + c.kind" [(ngModel)]="c.on" />
+              {{ c.label }}
+            </label>
+            @if (c.on && c.factor !== null) {
+              <label class="inline">
+                factor ×
+                <input
+                  type="number"
+                  class="short"
+                  [name]="'f-' + c.kind"
+                  min="0"
+                  step="0.01"
+                  [(ngModel)]="c.factor"
+                />
+              </label>
+            }
+          </div>
+        }
+        <small
+          >A factor multiplies what the channel reports. Pre-race calibration and fills to full set
+          it for you. Time is always there as the fallback.</small
+        >
+      </fieldset>
+
+      <fieldset>
+        <legend>Cautions and driver changes</legend>
+        <div class="pair">
+          <label>
+            <span class="k">Yellow range ×</span>
+            <input
+              type="number"
+              name="yellow"
+              class="short"
+              min="1"
+              step="0.05"
+              [(ngModel)]="d.yellow"
+            />
+          </label>
+          <label>
+            <span class="k">Code 35/60 range ×</span>
+            <input
+              type="number"
+              name="code"
+              class="short"
+              min="1"
+              step="0.05"
+              [(ngModel)]="d.code"
+            />
+          </label>
+          <label>
+            <span class="k">Assume driver change after (s)</span>
+            <input
+              type="number"
+              name="assume"
+              class="short"
+              min="1"
+              step="1"
+              [(ngModel)]="d.assumeChange"
+            />
+          </label>
+        </div>
+        <small>Leave the driver change time blank to always be asked who got in.</small>
+      </fieldset>
+
+      <fieldset>
+        <legend>Usual drivers</legend>
+        <div class="drivers">
+          @for (x of d.drivers; track x.driver.id) {
+            <label class="check">
+              <input type="checkbox" [name]="'drv-' + x.driver.id" [(ngModel)]="x.on" />
+              {{ x.driver.name }}
+            </label>
+          } @empty {
+            <small>Add drivers first.</small>
+          }
+        </div>
+        <small>Offered when the car is added to an event. Each event keeps its own list.</small>
+      </fieldset>
+
+      @if (carProblem(d); as problem) {
+        <small class="problem">{{ problem }}</small>
+      }
+      <footer>
+        @if (d.id) {
+          @if (d.events.length > 0) {
+            <small class="left"
+              >Entered in {{ d.events.join(', ') }}, so it cannot be deleted.</small
+            >
+          } @else {
+            <button type="button" class="danger" (click)="deleteCar(d.id)">Delete car</button>
+          }
+        }
+        <button type="button" (click)="carDraft.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!!carProblem(d)">Save car</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (driverDraft(); as d) {
+  <dialog appModal class="modal" aria-labelledby="driver-title" (closed)="driverDraft.set(null)">
+    <header>
+      <h2 id="driver-title">{{ d.id ? 'Edit driver' : 'Add driver' }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="driverDraft.set(null)">✕</button>
+    </header>
+    <form class="form" (ngSubmit)="saveDriver()">
+      <label>
+        <span class="k">Name</span>
+        <input type="text" name="name" maxlength="50" autofocus [(ngModel)]="d.name" />
+      </label>
+      <label>
+        <span class="k">Fuel factor ×</span>
+        <input
+          type="number"
+          name="factor"
+          class="short"
+          min="0"
+          step="0.01"
+          [(ngModel)]="d.fuelFactor"
+        />
+        <small
+          >Fuel use against the car's average. 0.95 means 5% less. A starting value, learned during
+          a race once the driver has run a whole tank alone.</small
+        >
+      </label>
+      <footer>
+        @if (d.id) {
+          @if (d.events.length > 0) {
+            <small class="left"
+              >Entered in {{ d.events.join(', ') }}, so they cannot be deleted.</small
+            >
+          } @else {
+            <button type="button" class="danger" (click)="deleteDriver(d.id)">Delete driver</button>
+          }
+        }
+        <button type="button" (click)="driverDraft.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!driverValid(d)">Save driver</button>
+      </footer>
+    </form>
+  </dialog>
+}

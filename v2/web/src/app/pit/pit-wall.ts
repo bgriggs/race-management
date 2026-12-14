@@ -161,7 +161,7 @@ export class PitWall {
     return this.store.inputs().map((input) => {
       const s = strategies[input.car.id];
       const name = (id: string | null) =>
-        this.store.drivers.find((d) => d.id === id)?.name ?? 'Unknown driver';
+        this.store.drivers().find((d) => d.id === id)?.name ?? 'Unknown driver';
       const open = input.stints.find((st) => st.end === null);
       const current = s.windows[s.windows.length - 1];
       const a = s.active;
@@ -362,7 +362,7 @@ export class PitWall {
   private correctionRow(c: Correction): Row['corrections'][number] {
     const range = c.target === 'baselineRangeMinutes';
     const fmt = (x: number) => (range ? `${Math.round(x)} min` : `×${x.toFixed(2)}`);
-    const driver = this.store.drivers.find((d) => d.id === c.driverId)?.name ?? 'Driver';
+    const driver = this.store.drivers().find((d) => d.id === c.driverId)?.name ?? 'Driver';
     const label =
       c.target === 'baselineRangeMinutes'
         ? 'Full tank range'
@@ -488,7 +488,7 @@ export class PitWall {
         )
       : undefined;
     const name = (id: string | null | undefined) =>
-      this.store.drivers.find((d) => d.id === id)?.name ?? 'unknown';
+      this.store.drivers().find((d) => d.id === id)?.name ?? 'unknown';
     return {
       row,
       stop,
@@ -672,7 +672,7 @@ export class PitWall {
   /** Every stop the car has made, in order, after a line for the start. */
   private raceLog(input: CarInput): { rows: LogRow[]; summary: string } {
     const name = (id: string | null | undefined) =>
-      this.store.drivers.find((d) => d.id === id)?.name ?? 'Unknown';
+      this.store.drivers().find((d) => d.id === id)?.name ?? 'Unknown';
     const start = this.store.race.startsAt;
     const stints = [...input.stints].sort((a, b) => a.start - b.start);
     const stops = [...input.stops].sort((a, b) => a.pitIn - b.pitIn);

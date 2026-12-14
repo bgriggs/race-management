@@ -7,7 +7,9 @@ export const routes: Routes = [
     path: 'events',
     loadComponent: () => import('./pit/events').then((m) => m.Events),
   },
-  { path: 'races', loadComponent: () => import('./pages/races/races').then((m) => m.Races) },
-  { path: 'cars', loadComponent: () => import('./pages/cars/cars').then((m) => m.Cars) },
+  {
+    path: 'garage',
+    loadComponent: () => import('./pit/garage').then((m) => m.Garage),
+  },
   { path: '**', redirectTo: 'pit' },
 ];

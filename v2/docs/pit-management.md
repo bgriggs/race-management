@@ -85,3 +85,17 @@ The Red Mist link follows the old implementation (`services/cloud/Cloud.Shared/D
 Carried over from the old design but not built yet: the activation window (30 minutes before the start to 30 minutes after the end, extended while Red Mist reports the event live), the organization list loaded from Red Mist, and mapping Red Mist sessions to these sessions. In the mock, session times are in the laptop's own time zone and the organizations are placeholders.
 
 Events and sessions are edited in modal dialogs on the Events page. An event always has at least one session, and there is always at least one event. A new event starts with one race the next day at 9:00 for 8 hours.
+
+## Garage
+
+The Garage page holds what the team keeps from event to event: its cars and one list of drivers. Both are edited in modal dialogs.
+
+- A car has a number, an optional name, the tank size, the full-tank range, the reserve, the fuel channels fitted (flow meter, ECU, level sender) with a factor for the flow meter and ECU, the caution range factors, the time in the box after which a driver change is assumed, and its usual drivers.
+- A driver has a name and a fuel factor. The factor belongs to the driver, not to an event, so what is known about a driver carries over.
+- An event picks its cars from the garage and its drivers from the team list. A car's usual drivers are only the default offered when the car is added to an event.
+- A car or driver that is entered in an event cannot be deleted.
+- Typing a new range or channel factor in the garage counts the same as typing it under Adjust on the pit wall: fills before that moment do not override it.
+- The priority order of a car's fuel channels is still set under Adjust on the pit wall. A channel added in the garage goes ahead of Time.
+
+The Races and Cars pages of the first skeleton are gone. Their server endpoints remain but nothing in the web app calls them.
+

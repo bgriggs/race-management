@@ -225,7 +225,10 @@ function sensorReadings(car: Car, used: number): { flowMeter?: number; ecu?: num
 /** Fakes the fuel readings a car would be sending at `now`. */
 export function mockTelemetry(h: History, flags: FlagPeriod[], now: Instant): FuelTelemetry {
   const hasSensors = h.car.fuel.sources.some((s) => s.kind !== 'time');
-  if (!hasSensors) return { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
+  // A car added in the garage has no script behind it, so it sends nothing.
+  if (!hasSensors || !TRUTH[h.car.id]) {
+    return { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
+  }
 
   const lostAt = TRUTH[h.car.id].commsLostAt;
   const sampleAt = lostAt !== null && now > lostAt ? lostAt : now;

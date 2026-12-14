@@ -47,7 +47,8 @@ const NO_TELEMETRY: FuelTelemetry = { receivedAt: null, usedSinceFillGal: {}, le
 @Injectable({ providedIn: 'root' })
 export class PitStore {
   readonly jugSizeGal = JUG_SIZE_GAL;
-  readonly drivers: Driver[] = MOCK_DRIVERS;
+  /** The team's drivers. A driver's fuel factor follows them from event to event. */
+  readonly drivers = signal<Driver[]>(MOCK_DRIVERS);
   readonly organizations = MOCK_ORGANIZATIONS;
 
   /** Every event the team has set up, each with its sessions. There is always at least one. */
@@ -112,7 +113,7 @@ export class PitStore {
       const car = { ...garage, driverIds: entry.driverIds };
       const base = {
         car,
-        drivers: this.drivers,
+        drivers: this.drivers(),
         stints: this.allStints()
           .filter((s) => s.carId === car.id && this.inSession(s.start) && s.start <= now)
           .map((s) => ({ ...s, end: s.end !== null && s.end > now ? null : s.end })),
@@ -188,6 +189,73 @@ export class PitStore {
             : f,
       );
     });
+  }
+
+  // ---- garage ----
+
+  /** Names of the events a car is entered in. */
+  carEvents(carId: string): string[] {
+    return this.events()
+      .filter((e) => e.entries.some((x) => x.carId === carId))
+      .map((e) => e.name);
+  }
+
+  /** Names of the events a driver is entered in. */
+  driverEvents(driverId: string): string[] {
+    return this.events()
+      .filter((e) => e.entries.some((x) => x.driverIds.includes(driverId)))
+      .map((e) => e.name);
+  }
+
+  /**
+   * Adds a car or replaces one. A typed range or channel factor counts as set now, so
+   * earlier fills do not override it, the same as typing it under Adjust.
+   */
+  saveCar(car: Car): void {
+    const now = this.now();
+    const old = this.cars().find((c) => c.id === car.id);
+    const fuel = {
+      ...car.fuel,
+      baselineSetAt:
+        old && old.fuel.baselineRangeMinutes !== car.fuel.baselineRangeMinutes
+          ? now
+          : old?.fuel.baselineSetAt,
+      sources: car.fuel.sources.map((s) => {
+        const before = old?.fuel.sources.find((x) => x.kind === s.kind);
+        return before && before.adjustmentFactor !== s.adjustmentFactor
+          ? { ...s, factorSetAt: now }
+          : { ...s, factorSetAt: before?.factorSetAt };
+      }),
+    };
+    const next = { ...car, fuel };
+    this.cars.update((cars) =>
+      old ? cars.map((c) => (c.id === car.id ? next : c)) : [...cars, next],
+    );
+  }
+
+  /** Removes a car. A car entered in an event stays. */
+  deleteCar(id: string): void {
+    if (this.carEvents(id).length > 0) return;
+    this.cars.update((cars) => cars.filter((c) => c.id !== id));
+  }
+
+  saveDriver(driver: Driver): void {
+    this.drivers.update((drivers) =>
+      drivers.some((d) => d.id === driver.id)
+        ? drivers.map((d) => (d.id === driver.id ? driver : d))
+        : [...drivers, driver],
+    );
+  }
+
+  /** Removes a driver, also as a usual driver of any car. A driver entered in an event stays. */
+  deleteDriver(id: string): void {
+    if (this.driverEvents(id).length > 0) return;
+    this.drivers.update((drivers) => drivers.filter((d) => d.id !== id));
+    this.cars.update((cars) =>
+      cars.map((c) =>
+        c.driverIds.includes(id) ? { ...c, driverIds: c.driverIds.filter((d) => d !== id) } : c,
+      ),
+    );
   }
 
   // ---- events and sessions ----

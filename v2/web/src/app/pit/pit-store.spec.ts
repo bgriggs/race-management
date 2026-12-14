@@ -93,3 +93,75 @@ describe('PitStore sessions', () => {
     expect(store.calibrationFor('car-42')).toBeUndefined();
   });
 });
+
+describe('PitStore garage', () => {
+  const newCar = {
+    id: 'car-new',
+    number: '88',
+    name: '',
+    driverIds: ['d-kim'],
+    fuel: {
+      tankCapacityGal: 12,
+      baselineRangeMinutes: 90,
+      reserveMinutes: 3,
+      sources: [
+        { kind: 'ecu' as const, enabled: true, adjustmentFactor: 1 },
+        { kind: 'time' as const, enabled: true, adjustmentFactor: 1 },
+      ],
+      cautionRangeFactor: { yellow: 1.5, code: 1.5 },
+      telemetryStaleSeconds: 60,
+      assumeDriverChangeAfterSeconds: null,
+    },
+  };
+
+  it('adds a car that an event can enter, with no telemetry behind it', () => {
+    const store = new PitStore();
+    store.saveCar(newCar);
+    const event = store.event();
+    store.saveEvent({
+      ...event,
+      entries: [...event.entries, { carId: 'car-new', driverIds: ['d-kim'] }],
+    });
+    const input = store.inputs().find((i) => i.car.id === 'car-new')!;
+    expect(input.telemetry.receivedAt).toBeNull();
+    expect(store.strategies()['car-new'].active.source).toBe('time');
+  });
+
+  it('stamps a typed range and factor, and leaves the rest alone', () => {
+    const store = new PitStore();
+    const car = store.cars()[0];
+    store.saveCar({
+      ...car,
+      fuel: {
+        ...car.fuel,
+        baselineRangeMinutes: 100,
+        sources: car.fuel.sources.map((s) =>
+          s.kind === 'ecu' ? { ...s, adjustmentFactor: 1.1 } : s,
+        ),
+      },
+    });
+    const saved = store.cars()[0].fuel;
+    expect(saved.baselineSetAt).toBe(store.now());
+    expect(saved.sources.find((s) => s.kind === 'ecu')!.factorSetAt).toBe(store.now());
+    expect(saved.sources.find((s) => s.kind === 'flowMeter')!.factorSetAt).toBeUndefined();
+  });
+
+  it('keeps a car or driver that is entered in an event', () => {
+    const store = new PitStore();
+    store.deleteCar('car-42');
+    store.deleteDriver('d-brian');
+    expect(store.cars().some((c) => c.id === 'car-42')).toBe(true);
+    expect(store.drivers().some((d) => d.id === 'd-brian')).toBe(true);
+  });
+
+  it('removes a free driver, also from the cars that usually carry them', () => {
+    const store = new PitStore();
+    store.saveDriver({ id: 'd-new', name: 'Robin', fuelFactor: 1 });
+    store.saveCar({ ...newCar, driverIds: ['d-new'] });
+    store.deleteDriver('d-new');
+    expect(store.drivers().some((d) => d.id === 'd-new')).toBe(false);
+    expect(store.cars().find((c) => c.id === 'car-new')!.driverIds).toEqual([]);
+    store.deleteCar('car-new');
+    expect(store.cars().some((c) => c.id === 'car-new')).toBe(false);
+  });
+});

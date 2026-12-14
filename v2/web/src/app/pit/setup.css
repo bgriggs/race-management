@@ -1,3 +1,4 @@
+/* Shared by the Events and Garage pages: the page layout, tables and dialog forms. */
 .top {
   display: flex;
   align-items: flex-end;
@@ -150,4 +151,18 @@ tbody th {
 .pair {
   display: flex;
   gap: 1rem;
+}
+
+.pair {
+  flex-wrap: wrap;
+}
+.form .check.wide {
+  min-width: 8rem;
+}
+.form .problem {
+  color: #e6b34a;
+}
+.form footer .left {
+  margin-right: auto;
+  max-width: 18rem;
 }

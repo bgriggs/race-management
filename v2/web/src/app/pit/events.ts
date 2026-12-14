@@ -54,7 +54,7 @@ interface SessionDraft {
   selector: 'app-events',
   imports: [FormsModule, ModalDirective],
   templateUrl: './events.html',
-  styleUrls: ['./shared.css', './events.css'],
+  styleUrls: ['./shared.css', './setup.css'],
 })
 export class Events {
   protected readonly store = inject(PitStore);
@@ -88,7 +88,7 @@ export class Events {
     return e.entries.map((entry) => {
       const car = this.store.cars().find((c) => c.id === entry.carId);
       const names = entry.driverIds.map(
-        (id) => this.store.drivers.find((d) => d.id === id)?.name ?? '?',
+        (id) => this.store.drivers().find((d) => d.id === id)?.name ?? '?',
       );
       return `#${car?.number ?? '?'}: ${names.join(', ') || 'no drivers'}`;
     });
@@ -131,7 +131,9 @@ export class Events {
         return {
           car,
           on: !!entry,
-          drivers: this.store.drivers.map((driver) => ({ driver, on: usual.includes(driver.id) })),
+          drivers: this.store
+            .drivers()
+            .map((driver) => ({ driver, on: usual.includes(driver.id) })),
         };
       }),
     });
@@ -210,7 +212,7 @@ export class Events {
         return [
           {
             car,
-            drivers: this.store.drivers.filter((d) => entry.driverIds.includes(d.id)),
+            drivers: this.store.drivers().filter((d) => entry.driverIds.includes(d.id)),
             driverId: (s ? s.startingDriverIds[car.id] : entry.driverIds[0]) ?? '',
           },
         ];
