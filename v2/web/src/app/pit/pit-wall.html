@@ -396,10 +396,7 @@
                   ? '✖ Stay out'
                   : 'No stop needed'
             }}</b>
-            <span>{{ s.caution.reason }}</span>
-            @if (s.caution.call === 'stay' && s.caution.windowOpensAt !== null) {
-              <span> Free from {{ elapsed(s.caution.windowOpensAt) }}.</span>
-            }
+            <span>{{ cautionText(s) }}</span>
           </dd>
         </div>
       </dl>

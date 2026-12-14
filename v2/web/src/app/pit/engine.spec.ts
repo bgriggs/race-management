@@ -124,6 +124,8 @@ describe('computeStrategy', () => {
     expect(early.projectedStops.length).toBe(3);
     expect(early.caution.call).toBe('stay');
     expect(early.caution.windowOpensAt).toBe(180 * MIN);
+    // 350 min to go: a fill now makes it 4 stops, and buys the 20 min the tank is short of full.
+    expect(early.caution).toMatchObject({ stopsIfStay: 3, stopsIfPit: 4, minutesGained: 20 });
     const late = withRange(230 * MIN, 30);
     expect(late.projectedStops.length).toBe(3);
     expect(late.caution.call).toBe('pit');

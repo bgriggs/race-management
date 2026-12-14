@@ -249,6 +249,18 @@ export class PitWall {
       : `Used ${this.gal(w.measuredUsedGal)} gal measured, ${model}.`;
   }
 
+  /** The numbers behind the caution call: what a fill takes, what it buys and what it costs. */
+  protected cautionText(s: CarStrategy): string {
+    const c = s.caution;
+    const fill = `A fill takes about ${this.gal(c.gallons)} gal and adds ${this.mins(c.minutesGained)} of range.`;
+    if (c.call === 'notNeeded') return `The car can finish on what it has. ${fill}`;
+    if (c.stopsIfPit <= c.stopsIfStay) {
+      return `${fill} Stop count stays at ${c.stopsIfStay}.`;
+    }
+    const free = c.windowOpensAt === null ? '' : ` Free from ${this.elapsed(c.windowOpensAt)}.`;
+    return `${fill} Adds a stop: ${c.stopsIfPit} instead of ${c.stopsIfStay}.${free}`;
+  }
+
   // ---- actions ----
 
   protected setClock(event: Event): void {

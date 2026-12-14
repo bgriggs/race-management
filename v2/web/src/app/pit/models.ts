@@ -224,9 +224,20 @@ export interface ProjectedStop {
 export type CautionCall = 'pit' | 'stay' | 'notNeeded';
 
 /** The answer to "a full course yellow or code 35/60 just came out, do we pit?". */
+/**
+ * What a stop would mean if a caution came out right now. The call follows one rule, pit
+ * when it does not add a stop, and the numbers are there so the crew can overrule it.
+ */
 export interface CautionAdvice {
   call: CautionCall;
-  reason: string;
+  /** Stops to the finish on the current plan. */
+  stopsIfStay: number;
+  /** Stops to the finish if the car fills up now, counting this one. */
+  stopsIfPit: number;
+  /** Gallons a fill to full would take now. */
+  gallons: number;
+  /** Minutes of range a fill adds over what is in the tank. */
+  minutesGained: number;
   /** From this time until `pitBy`, a caution stop does not add a stop. Null if no stop is needed. */
   windowOpensAt: Instant | null;
 }

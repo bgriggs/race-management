@@ -233,31 +233,17 @@ function cautionAdvice(
   fullRange: number,
   raceEnd: Instant,
   now: Instant,
+  gallons: number,
+  minutesGained: number,
 ): CautionAdvice {
-  if (stopCount === 0) {
-    return {
-      call: 'notNeeded',
-      reason: 'No stop needed. The car can finish on what it has.',
-      windowOpensAt: null,
-    };
-  }
+  // The stops it takes to finish if the car fills up right now, counting this one.
+  const stopsIfPit = Math.max(1, Math.ceil((raceEnd - now) / MIN / fullRange));
+  const numbers = { stopsIfStay: stopCount, stopsIfPit, gallons, minutesGained };
+  if (stopCount === 0) return { call: 'notNeeded', ...numbers, windowOpensAt: null };
   // A stop under caution is "free" once a full tank taken now still gets to the finish in
   // the same number of stops as the current plan.
   const windowOpensAt = raceEnd - stopCount * fullRange * MIN;
-  const ifPitNow = Math.max(1, Math.ceil((raceEnd - now) / MIN / fullRange));
-  const plural = stopCount === 1 ? 'stop' : 'stops';
-  if (now >= windowOpensAt) {
-    return {
-      call: 'pit',
-      reason: `Pit. It is still ${stopCount} ${plural} to the finish, and this one would be under caution.`,
-      windowOpensAt,
-    };
-  }
-  return {
-    call: 'stay',
-    reason: `Stay out. Pitting now makes it ${ifPitNow} stops instead of ${stopCount}.`,
-    windowOpensAt,
-  };
+  return { call: now >= windowOpensAt ? 'pit' : 'stay', ...numbers, windowOpensAt };
 }
 
 export function computeStrategy(
@@ -356,6 +342,13 @@ export function computeStrategy(
     gallonsToFull,
     projectedStops,
     minutesShortOfSavingAStop,
-    caution: cautionAdvice(stopCount, fullRange, raceEnd, now),
+    caution: cautionAdvice(
+      stopCount,
+      fullRange,
+      raceEnd,
+      now,
+      gallonsToFull,
+      Math.max(0, cfg.baselineRangeMinutes - active.minutes.expected),
+    ),
   };
 }

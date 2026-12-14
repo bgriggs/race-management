@@ -40,3 +40,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - The series we race impose no minimum fuel-stop time and no maximum driver stint time. When to stop and when to change drivers is entirely the team's call, so the plan is driven by fuel alone.
 - "Pit by" is the low range estimate minus a per-car reserve, so it is the time the crew can trust. The expected run-dry time is shown beside it as the latest the car could stretch to.
 - There is no planned driver order. The driver is chosen at the stop, the timeline shows only who has driven, and future tanks are projected on the car's baseline range.
+- The caution call (pit or stay out) follows one rule: pit when it does not add a stop. The screen shows the numbers beside it so the crew can overrule it: gallons a fill would take, the range it adds, and the stop count either way.
