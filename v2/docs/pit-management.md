@@ -64,6 +64,7 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - When the crew corrects the times of a stop that timing or the geofence detected, the crew's times win and stay, whatever race data sends afterward. The stop keeps what race data said (`PitStop.reportedTimes`) and is marked "edited" in the stop dialog, the race log and the timeline tooltip. The dialog has a button to go back to race data's times. The same rule is meant for the green flag time once it comes from Red Mist.
 - A detected stop that never happened, such as a geofence glitch, is set aside with "Not a stop" in the stop dialog. It drops out of the timeline, the estimates and the alert, the driver change assumed at it is undone, and it stays set aside if race data sends it again (`PitStop.dismissed`). The race log lists what was set aside, each with a Restore button. A drive-through is different: it stays a stop, recorded with no fuel. A stop the crew logged by hand is deleted, not set aside.
 - When race data reports a stop the crew already logged by hand, the two become one stop. They are the same visit when their times in the pits come within two minutes of each other. The crew's fuel, driver and note are kept. Race data's times are used, unless the crew typed the times, and then the typed times stay with race data's kept beside them as on any edited stop. This rule lives in `PitStore.detectStop`, the entry point for stops from race data, together with the rules that an edited stop keeps its times and a set-aside detection stays set aside. Only tests call it until Red Mist is connected.
+- Adjust on the pit wall holds only what changes during a race: the planned pit time, the range override, the reserve, and the fuel channel order, on/off and factors. Tank size, full tank range, caution range factors and the assumed driver change time are changed in the Garage only. Adjust shows them as one line of text with a link to the Garage.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions
@@ -101,7 +102,7 @@ The Garage page holds what the team keeps from event to event: its cars and one 
 - A driver has a name and a fuel factor. The factor belongs to the driver, not to an event, so what is known about a driver carries over.
 - An event picks its cars from the garage and its drivers from the team list. A car's usual drivers are only the default offered when the car is added to an event.
 - A car or driver that is entered in an event cannot be deleted.
-- Typing a new range or channel factor in the garage counts the same as typing it under Adjust on the pit wall: fills before that moment do not override it.
+- Typing a new range or channel factor in the garage means fills before that moment do not override it. A channel factor typed under Adjust on the pit wall counts the same.
 - The priority order of a car's fuel channels is still set under Adjust on the pit wall. A channel added in the garage goes ahead of Time.
 
 The Races and Cars pages of the first skeleton are gone. Their server endpoints remain but nothing in the web app calls them.

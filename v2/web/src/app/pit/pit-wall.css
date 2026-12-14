@@ -982,3 +982,8 @@ button.unrec {
   margin-left: 0.3rem;
   padding: 0.1rem 0.5rem;
 }
+
+.car-settings a {
+  color: var(--ink);
+  white-space: nowrap;
+}
