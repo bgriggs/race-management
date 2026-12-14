@@ -231,6 +231,11 @@ export interface PitStop {
    * These are kept so the crew can go back to them.
    */
   reportedTimes?: { pitIn: Instant; pitOut: Instant | null };
+  /**
+   * The crew said this detection was not a stop, such as a geofence glitch. It is left out
+   * of everything, and kept only so the same detection does not come back from race data.
+   */
+  dismissed?: boolean;
   /** Anything else the crew wants on record for the stop, such as a tire or oil. */
   note?: string;
 }

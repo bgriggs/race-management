@@ -886,6 +886,8 @@ export class PitWall {
     rows: LogRow[];
     summary: string;
     drivers: { name: string; onTrack: string; stints: number; longest: string; inCar: boolean }[];
+    /** Detections the crew said were not stops. */
+    dismissed: { id: string; label: string }[];
   } {
     const name = (id: string | null | undefined) =>
       this.store.drivers().find((d) => d.id === id)?.name ?? 'Unknown';
@@ -936,6 +938,10 @@ export class PitWall {
     const n = stops.length;
     return {
       rows,
+      dismissed: this.store.dismissedStops(input.car.id).map((st) => ({
+        id: st.id,
+        label: `${this.clock(st.pitIn)}, from ${this.sourceName(st)}`,
+      })),
       drivers: driveTimes(input, this.store.now()).map((d) => ({
         name: d.driverId === null ? 'Unknown driver' : name(d.driverId),
         onTrack: d.stints === 0 ? 'Not yet' : this.mins(d.onTrackMs / MIN),
@@ -945,6 +951,12 @@ export class PitWall {
       })),
       summary: `${n} ${n === 1 ? 'stop' : 'stops'}, ${this.gal(gallons)} gal recorded, ${this.timer(boxMs)} in the box`,
     };
+  }
+
+  /** A detection that was not a stop: a geofence glitch, say. */
+  protected dismissStop(stop: PitStop): void {
+    this.store.dismissStop(stop);
+    this.panel.set(null);
   }
 
   protected deleteStop(stop: PitStop): void {

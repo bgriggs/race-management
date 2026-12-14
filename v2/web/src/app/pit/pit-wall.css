@@ -968,3 +968,17 @@ button.unrec {
 .edited button {
   padding: 0.1rem 0.5rem;
 }
+
+.set-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.5rem;
+  color: var(--ink-2);
+}
+
+.set-aside button {
+  margin-left: 0.3rem;
+  padding: 0.1rem 0.5rem;
+}

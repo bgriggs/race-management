@@ -74,6 +74,27 @@ describe('PitStore sessions', () => {
     expect(store.inputs()[0].stops[0].reportedTimes).toBeUndefined();
   });
 
+  it('sets aside a detection that was not a stop, and can bring it back', () => {
+    const store = new PitStore();
+    const car7 = () => store.inputs().find((i) => i.car.id === 'car-7')!;
+    const before = car7().stops.length;
+    // Car 7's last stop was detected, never recorded, and assumed to be a driver change.
+    const glitch = car7().stops[before - 1];
+    const stints = car7().stints.length;
+    expect(glitch.fuel).toBeNull();
+    expect(store.strategies()['car-7'].unrecordedStops).toHaveLength(1);
+
+    store.dismissStop(glitch);
+    expect(car7().stops).toHaveLength(before - 1);
+    expect(car7().stints).toHaveLength(stints - 1);
+    expect(store.strategies()['car-7'].unrecordedStops).toHaveLength(0);
+    expect(store.dismissedStops('car-7').map((s) => s.id)).toEqual([glitch.id]);
+
+    store.restoreStop(glitch.id);
+    expect(car7().stops).toHaveLength(before);
+    expect(store.dismissedStops('car-7')).toHaveLength(0);
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');

@@ -85,6 +85,8 @@ export class PitStore {
   // Stints, stops and flags of every session. A session sees the ones inside its own time.
   private readonly allStints = signal<Stint[]>(MOCK_STINTS);
   private readonly allStops = signal<PitStop[]>(MOCK_STOPS);
+  /** The stops that count: everything except detections the crew said were not stops. */
+  private readonly liveStops = computed(() => this.allStops().filter((s) => !s.dismissed));
   private readonly plans = signal<Record<string, CrewPlan>>({});
   private readonly allFlags = signal<FlagPeriod[]>(MOCK_FLAGS);
 
@@ -122,7 +124,7 @@ export class PitStore {
         stints: this.allStints()
           .filter((s) => s.carId === car.id && this.inSession(s.start) && s.start <= now)
           .map((s) => ({ ...s, end: s.end !== null && s.end > now ? null : s.end })),
-        stops: this.allStops()
+        stops: this.liveStops()
           .filter((s) => s.carId === car.id && this.inSession(s.pitIn) && s.pitIn <= now)
           .map((s) => ({ ...s, pitOut: s.pitOut !== null && s.pitOut > now ? null : s.pitOut })),
         timing: { avgLapSeconds: MOCK_LAP_SECONDS[car.id] ?? null },
@@ -282,7 +284,7 @@ export class PitStore {
   firstRecordedAt(): Instant | null {
     const start = this.race.startsAt;
     const times = [
-      ...this.allStops().map((s) => s.pitIn),
+      ...this.liveStops().map((s) => s.pitIn),
       ...this.allFlags().map((f) => f.start),
       ...this.allStints()
         .map((s) => s.start)
@@ -498,7 +500,7 @@ export class PitStore {
     stop: PitStop | null,
   ): { earliest: Instant; latest: Instant; previous: PitStop | null; next: PitStop | null } {
     const now = this.now();
-    const others = this.allStops()
+    const others = this.liveStops()
       .filter(
         (s) => s.carId === carId && s.id !== stop?.id && this.inSession(s.pitIn) && s.pitIn <= now,
       )
@@ -566,6 +568,32 @@ export class PitStore {
   /** Records the fuel for a detected stop, or corrects the fuel on any stop. */
   recordFuel(stopId: string, fuel: FuelAdded, note?: string): void {
     this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel, note } : s)));
+  }
+
+  /**
+   * Sets aside a detection that was not a stop, along with the driver change assumed at it.
+   * It stays set aside if race data sends it again.
+   */
+  dismissStop(stop: PitStop): void {
+    this.setDriverAtStop(stop, null);
+    this.allStops.update((stops) =>
+      stops.map((s) => (s.id === stop.id ? { ...s, dismissed: true } : s)),
+    );
+  }
+
+  /** The detections of a car the crew set aside in this session, oldest first. */
+  dismissedStops(carId: string): PitStop[] {
+    const now = this.now();
+    return this.allStops()
+      .filter((s) => s.dismissed && s.carId === carId && this.inSession(s.pitIn) && s.pitIn <= now)
+      .sort((a, b) => a.pitIn - b.pitIn);
+  }
+
+  /** Brings back a detection that was set aside. Who got in at it has to be said again. */
+  restoreStop(stopId: string): void {
+    this.allStops.update((stops) =>
+      stops.map((s) => (s.id === stopId ? { ...s, dismissed: undefined } : s)),
+    );
   }
 
   /** Removes a stop the crew logged by mistake, along with the driver change it made. */

@@ -485,6 +485,17 @@
             }
           </tbody>
         </table>
+        @if (log.dismissed.length > 0) {
+          <div class="set-aside">
+            <span class="k">Set aside as not a stop</span>
+            @for (x of log.dismissed; track x.id) {
+              <span class="one">
+                {{ x.label }}
+                <button type="button" (click)="store.restoreStop(x.id)">Restore</button>
+              </span>
+            }
+          </div>
+        }
         <table class="log drive">
           <caption>
             Drive time
@@ -686,8 +697,17 @@
           />
         </label>
         <footer>
-          @if (d.mode === 'edit' && d.stop!.source === 'manual') {
-            <button type="button" class="danger" (click)="deleteStop(d.stop!)">Delete stop</button>
+          @if (d.stop && d.stop.source === 'manual') {
+            <button type="button" class="danger" (click)="deleteStop(d.stop)">Delete stop</button>
+          } @else if (d.stop) {
+            <button
+              type="button"
+              class="danger"
+              appTip="For a detection that never happened. A drive-through is a stop with no fuel."
+              (click)="dismissStop(d.stop)"
+            >
+              Not a stop
+            </button>
           }
           <button type="button" (click)="close()">Cancel</button>
           <button
