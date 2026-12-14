@@ -125,20 +125,28 @@
         <form class="panel" (ngSubmit)="saveStop(car.id)">
           <div class="field">
             <span class="k">Fuel</span>
-            <label
+            <label class="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                name="full"
+                [ngModel]="logFull"
+                (ngModelChange)="setFull(car.id, $event)"
+              />
+              <i></i>
+              <span>{{ logFull ? 'Filled full' : 'Splash' }}</span>
+            </label>
+            <label class="gal"
               ><input type="number" name="gal" min="0" step="0.1" [(ngModel)]="logGallons" />
               gal</label
             >
-            <div class="seg">
-              <button type="button" (click)="fullTank(car.id)">Full</button>
-              <button type="button" (click)="jugs(1)">1 jug</button>
-              <button type="button" (click)="jugs(2)">2 jugs</button>
-              <button type="button" (click)="noFuel()">None</button>
-            </div>
-            <label class="check"
-              ><input type="checkbox" name="full" [(ngModel)]="logFull" [disabled]="!logGallons" />
-              Filled to full</label
-            >
+            @if (!logFull) {
+              <div class="seg">
+                <button type="button" (click)="jugs(1)">1 jug</button>
+                <button type="button" (click)="jugs(2)">2 jugs</button>
+                <button type="button" (click)="noFuel()">No fuel</button>
+              </div>
+            }
           </div>
           <label class="field">
             <span class="k">Driver</span>

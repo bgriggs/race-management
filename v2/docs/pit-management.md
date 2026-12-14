@@ -36,4 +36,5 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - Flags extend range: red adds the stopped time; yellow and code 35/60 use a factor such as +50% range for that period.
 
 **Decisions so far**
-- At a fuel stop the crew records the number of gallons that went in the car. The entry defaults to a full tank: the gallons a fill should take, marked as filled to full, and the crew corrects the number or marks a splash. A fill to full pins the fuel on board to the tank capacity and gives the measured fuel used since the last known level.
+- At a fuel stop the crew records the number of gallons that went in the car. The entry has a switch that defaults to "filled full", pre-filled with the gallons a fill should take; switched off, the stop is a splash and the crew enters the gallons. A fill to full pins the fuel on board to the tank capacity and gives the measured fuel used since the last known level.
+- The series we race impose no minimum fuel-stop time and no maximum driver stint time. When to stop and when to change drivers is entirely the team's call, so the plan is driven by fuel alone.

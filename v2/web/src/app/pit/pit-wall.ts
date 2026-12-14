@@ -294,6 +294,12 @@ export class PitWall {
     this.logFull = true;
   }
 
+  /** The switch on the stop form: on is a fill to full, off is a splash of one jug to start. */
+  protected setFull(carId: string, full: boolean): void {
+    if (full) this.fullTank(carId);
+    else this.jugs(1);
+  }
+
   /** A splash of whole jugs, which does not fill the tank. */
   protected jugs(n: number): void {
     this.logGallons = n * this.store.jugSizeGal;
