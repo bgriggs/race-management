@@ -918,3 +918,19 @@ button.unrec {
   margin: 0;
   color: #e6b34a;
 }
+
+.green {
+  margin-top: 0.1rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.green small {
+  margin-left: 0.3rem;
+  color: var(--ink-2);
+  font-size: 0.7rem;
+}
+
+.field .k.wide {
+  width: 6rem;
+}

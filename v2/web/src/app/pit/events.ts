@@ -104,6 +104,10 @@ export class Events {
     });
   }
 
+  protected greenLabel(t: number): string {
+    return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
   protected lengthLabel(minutes: number): string {
     return minutes < 60 ? `${minutes} min` : `${Math.round((minutes / 60) * 100) / 100} h`;
   }
@@ -248,6 +252,7 @@ export class Events {
       startsAt: new Date(d.start).getTime(),
       durationMinutes: Math.round(d.hours! * 60),
       startingDriverIds: Object.fromEntries(d.starting.map((x) => [x.car.id, x.driverId || null])),
+      greenFlagAt: d.event.sessions.find((x) => x.id === d.id)?.greenFlagAt,
     });
     this.sessionDraft.set(null);
   }

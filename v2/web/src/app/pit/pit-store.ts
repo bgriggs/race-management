@@ -65,8 +65,13 @@ export class PitStore {
 
   /** The session as the fuel math sees it: a start and a length. */
   get race(): Session {
-    return this.session();
+    return this.running();
   }
+  // The session with its real start: the green flag when the crew has set it.
+  private readonly running = computed<Session>(() => {
+    const s = this.session();
+    return s.greenFlagAt ? { ...s, startsAt: s.greenFlagAt } : s;
+  });
   get raceEnd(): Instant {
     return this.race.startsAt + this.race.durationMinutes * MIN;
   }
@@ -270,6 +275,56 @@ export class PitStore {
     this.savedToCar.set(new Set());
   }
 
+  /**
+   * The earliest thing recorded in the session on the pit wall: a stop, a flag or a driver
+   * change. Null when nothing has happened yet. The start cannot move past it.
+   */
+  firstRecordedAt(): Instant | null {
+    const start = this.race.startsAt;
+    const times = [
+      ...this.allStops().map((s) => s.pitIn),
+      ...this.allFlags().map((f) => f.start),
+      ...this.allStints()
+        .map((s) => s.start)
+        .filter((t) => t > start),
+    ].filter((t) => this.inSession(t));
+    return times.length > 0 ? Math.min(...times) : null;
+  }
+
+  /**
+   * Sets when the green flag flew, which is where the session clock and its length run
+   * from. Null goes back to the scheduled start. Returns false, changing nothing, when a
+   * stop, flag or driver change is already recorded before that time.
+   */
+  setGreenFlag(at: Instant | null): boolean {
+    const session = this.session();
+    const was = this.race.startsAt;
+    const next = at ?? session.startsAt;
+    const first = this.firstRecordedAt();
+    if (first !== null && next > first) return false;
+    const now = this.now();
+    // Whoever started in each car started at the green flag.
+    this.allStints.update((stints) =>
+      stints.map((s) => (s.start === was && this.inSession(s.start) ? { ...s, start: next } : s)),
+    );
+    this.events.update((events) =>
+      events.map((e) =>
+        e.id !== session.eventId
+          ? e
+          : {
+              ...e,
+              sessions: e.sessions.map((x) =>
+                x.id === session.id ? { ...x, greenFlagAt: at } : x,
+              ),
+            },
+      ),
+    );
+    // The time it is now does not move with the start.
+    const minute = Math.round((now - next) / MIN);
+    this.nowMinute.set(Math.min(session.durationMinutes, Math.max(0, minute)));
+    return true;
+  }
+
   /** Adds an event or replaces one. A new event needs at least one session. */
   saveEvent(event: RaceEvent): void {
     this.events.update((events) =>
@@ -316,6 +371,7 @@ export class PitStore {
    * only its driver is set.
    */
   private syncStartStints(session: Session, entries: EventEntry[]): void {
+    const startsAt = session.greenFlagAt ?? session.startsAt;
     this.allStints.update((stints) => {
       let out = stints;
       for (const { carId } of entries) {
@@ -323,16 +379,16 @@ export class PitStore {
         const driverId = session.startingDriverIds[carId] ?? null;
         const existing =
           out.find((s) => s.id === id) ??
-          out.find((s) => s.carId === carId && s.start === session.startsAt);
+          out.find((s) => s.carId === carId && s.start === startsAt);
         out = existing
-          ? out.map((s) => (s === existing ? { ...s, start: session.startsAt, driverId } : s))
+          ? out.map((s) => (s === existing ? { ...s, start: startsAt, driverId } : s))
           : [
               ...out,
               {
                 id,
                 carId,
                 driverId,
-                start: session.startsAt,
+                start: startsAt,
                 end: null,
                 source: 'manual' as const,
               },

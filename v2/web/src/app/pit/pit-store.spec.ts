@@ -67,6 +67,30 @@ describe('PitStore sessions', () => {
     ]);
   });
 
+  it('runs the session from the green flag once it is set, and keeps now where it was', () => {
+    const store = new PitStore();
+    const MIN = 60_000;
+    const scheduled = store.race.startsAt;
+    const now = store.now();
+    expect(store.setGreenFlag(scheduled + 7 * MIN)).toBe(true);
+    expect(store.race.startsAt).toBe(scheduled + 7 * MIN);
+    expect(store.session().startsAt).toBe(scheduled);
+    expect(store.raceEnd).toBe(scheduled + (480 + 7) * MIN);
+    expect(store.now()).toBe(now);
+    expect(store.inputs()[0].stints[0].start).toBe(scheduled + 7 * MIN);
+    expect(store.inputs()[0].stops.length).toBeGreaterThan(0);
+
+    // Car 119 made the first stop of the race. The green flag cannot be after it.
+    const first = store.firstRecordedAt()!;
+    expect(store.setGreenFlag(first + MIN)).toBe(false);
+    expect(store.race.startsAt).toBe(scheduled + 7 * MIN);
+
+    expect(store.setGreenFlag(null)).toBe(true);
+    expect(store.race.startsAt).toBe(scheduled);
+    expect(store.inputs()[0].stints[0].start).toBe(scheduled);
+    expect(store.now()).toBe(now);
+  });
+
   it('keeps a stop logged in practice out of the race', () => {
     const store = new PitStore();
     store.selectSession('practice-1');

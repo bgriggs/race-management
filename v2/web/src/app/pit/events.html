@@ -45,7 +45,7 @@
         <tr>
           <th scope="col">Session</th>
           <th scope="col">Kind</th>
-          <th scope="col">Start</th>
+          <th scope="col">Scheduled start</th>
           <th scope="col">Length</th>
           <th scope="col"><span class="sr">Actions</span></th>
         </tr>
@@ -60,7 +60,12 @@
               }
             </th>
             <td>{{ kindLabel[s.kind] }}</td>
-            <td>{{ startLabel(s.startsAt) }}</td>
+            <td>
+              {{ startLabel(s.startsAt) }}
+              @if (s.greenFlagAt) {
+                <span class="tag">green {{ greenLabel(s.greenFlagAt) }}</span>
+              }
+            </td>
             <td>{{ lengthLabel(s.durationMinutes) }}</td>
             <td class="acts">
               <button type="button" (click)="openOnPitWall(s)">Open on pit wall</button>
@@ -197,7 +202,7 @@
       </label>
       <div class="pair">
         <label>
-          <span class="k">Start</span>
+          <span class="k">Scheduled start</span>
           <input type="datetime-local" name="start" [(ngModel)]="d.start" />
         </label>
         <label>

@@ -130,16 +130,37 @@ export class PitWall {
   protected logBoxSec: number | null = 0;
   /** The time fields as the dialog opened, so an untouched stop is never refused. */
   private logTimeWas = '';
+  // The green flag dialog: the time of day, as a time input holds it.
+  protected readonly greenOpen = signal(false);
+  protected greenAt = '';
   // The pre-race calibration form.
   protected calGallons: number | null = null;
   protected calReadings: Record<FuelUsedChannel, number | null> = { flowMeter: null, ecu: null };
 
-  protected readonly hours = computed(() =>
-    Array.from({ length: Math.floor(this.store.race.durationMinutes / 60) + 1 }, (_, h) => ({
-      left: (h * 60 * 100) / this.store.race.durationMinutes,
-      label: `${h}:00`,
-    })),
-  );
+  /**
+   * Marks along the time axis, on round clock times: every hour for a long session, down
+   * to every 5 minutes for a short one.
+   */
+  protected readonly ticks = computed(() => {
+    const { startsAt, durationMinutes } = this.store.race;
+    const step = (durationMinutes <= 45 ? 5 : durationMinutes <= 180 ? 15 : 60) * MIN;
+    const end = startsAt + durationMinutes * MIN;
+    // Round up from local midnight, so the marks sit on the clock and not on the start.
+    const midnight = new Date(startsAt).setHours(0, 0, 0, 0);
+    const first = midnight + Math.ceil((startsAt - midnight) / step) * step;
+    const out: { left: number; label: string }[] = [];
+    for (let t = first; t <= end; t += step) {
+      const onTheHour = new Date(t).getMinutes() === 0;
+      out.push({
+        left: this.pct(t),
+        label: new Date(t).toLocaleTimeString(
+          [],
+          onTheHour ? { hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' },
+        ),
+      });
+    }
+    return out;
+  });
 
   protected readonly nowLeft = computed(() => this.pct(this.store.now()));
   protected readonly remainingMinutes = computed(() =>
@@ -154,7 +175,7 @@ export class PitWall {
           f.start,
           end,
           FLAG_LABEL[f.flag],
-          `${FLAG_LABEL[f.flag]} ${this.elapsed(f.start)} to ${f.end === null ? 'now' : this.elapsed(end)} (${this.mins((end - f.start) / MIN)})`,
+          `${FLAG_LABEL[f.flag]} ${this.clock(f.start)} to ${f.end === null ? 'now' : this.clock(end)} (${this.mins((end - f.start) / MIN)})`,
         ),
         flag: f.flag,
         short: FLAG_SHORT[f.flag],
@@ -181,7 +202,7 @@ export class PitWall {
             st.start,
             end,
             name(st.driverId),
-            `${name(st.driverId)}: ${this.elapsed(st.start)} to ${st.end === null ? 'now' : this.elapsed(end)} (${this.mins((end - st.start) / MIN)}), from ${st.source}`,
+            `${name(st.driverId)}: ${this.clock(st.start)} to ${st.end === null ? 'now' : this.clock(end)} (${this.mins((end - st.start) / MIN)}), from ${st.source}`,
           ),
           color: DRIVER_COLORS[slot] ?? OTHER_DRIVER_COLOR,
         };
@@ -206,7 +227,7 @@ export class PitWall {
           fuelBar(
             w,
             w.end!,
-            `${this.fillLabel(w)} at ${this.elapsed(w.start)}, ran ${this.mins((w.end! - w.start) / MIN)}. ${this.usedLabel(w)}`,
+            `${this.fillLabel(w)} at ${this.clock(w.start)}, ran ${this.mins((w.end! - w.start) / MIN)}. ${this.usedLabel(w)}`,
           ),
         );
       const noFuel = input.stops
@@ -216,7 +237,7 @@ export class PitWall {
             stop.pitIn,
             stop.pitIn,
             stop.note ? 'No fuel ✎' : 'No fuel',
-            `Stop at ${this.elapsed(stop.pitIn)} with no fuel.${stop.note ? ` Note: ${stop.note}.` : ''} Click to edit.`,
+            `Stop at ${this.clock(stop.pitIn)} with no fuel.${stop.note ? ` Note: ${stop.note}.` : ''} Click to edit.`,
           ),
           stop,
         }));
@@ -237,7 +258,7 @@ export class PitWall {
         fuelUsed: fuelBar(
           current,
           now,
-          `${this.fillLabel(current)} at ${this.elapsed(current.start)}, ${this.mins((now - current.start) / MIN)} ago`,
+          `${this.fillLabel(current)} at ${this.clock(current.start)}, ${this.mins((now - current.start) / MIN)} ago`,
         ),
         fuelLeft: this.bar(
           now,
@@ -278,9 +299,9 @@ export class PitWall {
           );
           return {
             stop,
-            at: this.elapsed(stop.pitIn),
+            at: this.clock(stop.pitIn),
             left: this.pct(stop.pitIn),
-            tip: `Pitted ${this.elapsed(stop.pitIn)} to ${this.elapsed(stop.pitOut ?? stop.pitIn)} (from ${stop.source}). Fuel not recorded.`,
+            tip: `Pitted ${this.clock(stop.pitIn)} to ${this.clock(stop.pitOut ?? stop.pitIn)} (from ${stop.source}). Fuel not recorded.`,
             driverUnknown: !!started && started.driverId === null,
             driverBefore: before ? name(before.driverId) : 'unknown',
           };
@@ -317,6 +338,52 @@ export class PitWall {
 
   private timeKey(): string {
     return `${this.logAt.trim()}|${this.logBoxMin ?? 0}|${this.logBoxSec ?? 0}`;
+  }
+
+  protected openGreen(): void {
+    this.greenAt = this.timeInput(this.store.race.startsAt);
+    this.greenOpen.set(true);
+  }
+
+  /** The green flag form's time as an instant, or why it cannot be saved. */
+  protected greenTime(): { at: Instant; problem: string | null } {
+    const at = this.onDayNear(this.greenAt, this.store.race.startsAt);
+    if (at === null) return { at: 0, problem: 'Set the time the green flag flew.' };
+    const first = this.store.firstRecordedAt();
+    return first !== null && at > first
+      ? {
+          at,
+          problem: `Something is already recorded at ${this.clockExact(first)}. The green flag has to be before that.`,
+        }
+      : { at, problem: null };
+  }
+
+  protected saveGreen(): void {
+    const time = this.greenTime();
+    if (!time.problem && this.store.setGreenFlag(time.at)) this.greenOpen.set(false);
+  }
+
+  /** Goes back to the scheduled start. */
+  protected clearGreen(): void {
+    if (this.store.setGreenFlag(null)) this.greenOpen.set(false);
+  }
+
+  /**
+   * A typed time of day (HH:mm or HH:mm:ss) as an instant, on the day that puts it nearest
+   * `near`. A session can run past midnight, so that is not always the day it started.
+   * `within`, when given, limits the choice to days that land inside it.
+   */
+  private onDayNear(text: string, near: Instant, within?: [Instant, Instant]): Instant | null {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text.trim());
+    if (!m) return null;
+    const day = new Date(near);
+    day.setHours(Number(m[1]), Number(m[2]), Number(m[3] ?? 0), 0);
+    const DAY = 24 * 60 * MIN;
+    const days = [day.getTime() - DAY, day.getTime(), day.getTime() + DAY];
+    const inside = within ? days.filter((t) => t >= within[0] && t <= within[1]) : days;
+    return (inside.length > 0 ? inside : [day.getTime()]).reduce((a, t) =>
+      Math.abs(t - near) < Math.abs(a - near) ? t : a,
+    );
   }
 
   /** A time of day as a time input wants it, with seconds only when they are not zero. */
@@ -357,8 +424,9 @@ export class PitWall {
     const inBox = !!stop && stop.pitOut === null;
     const now = this.store.now();
     const start = this.store.race.startsAt;
-    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(this.logAt.trim());
-    if (!m) {
+    // The typed time is on the day that puts it nearest the stop, or now for a new stop.
+    const pitIn = this.onDayNear(this.logAt, stop?.pitIn ?? now, [start, now]);
+    if (pitIn === null) {
       return {
         pitIn: 0,
         pitOut: null,
@@ -367,17 +435,6 @@ export class PitWall {
         problem: 'Set the time the car came in.',
       };
     }
-    // The typed time is on the day that puts it nearest the stop, or now for a new stop. A
-    // session can run past midnight, so that is not always the day the session started.
-    const near = stop?.pitIn ?? now;
-    const day = new Date(near);
-    day.setHours(Number(m[1]), Number(m[2]), Number(m[3] ?? 0), 0);
-    const DAY = 24 * 60 * MIN;
-    const days = [day.getTime() - DAY, day.getTime(), day.getTime() + DAY];
-    const inRange = days.filter((t) => t >= start && t <= now);
-    const pitIn = (inRange.length > 0 ? inRange : [day.getTime()]).reduce((a, t) =>
-      Math.abs(t - near) < Math.abs(a - near) ? t : a,
-    );
     const box = ((this.logBoxMin ?? 0) * 60 + (this.logBoxSec ?? 0)) * 1000;
     const pitOut = inBox ? null : pitIn + box;
     const ok = { pitIn, pitOut, race: this.raceTime(pitIn), changed, problem: null };
@@ -485,7 +542,7 @@ export class PitWall {
       label,
       from: fmt(c.configured),
       to: fmt(c.inUse),
-      tip: `${this.gal(c.measuredGal)} gal went in over ${fills} to full, last at ${this.elapsed(c.lastFillAt)}. ${said} said ${this.gal(c.estimatedGal)} gal for the same running.`,
+      tip: `${this.gal(c.measuredGal)} gal went in over ${fills} to full, last at ${this.clock(c.lastFillAt)}. ${said} said ${this.gal(c.estimatedGal)} gal for the same running.`,
     };
   }
 

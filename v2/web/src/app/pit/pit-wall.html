@@ -14,6 +14,13 @@
     </select>
   </label>
   <div class="stat">
+    <span class="k">Green flag</span>
+    <button type="button" class="green" (click)="openGreen()">
+      {{ clock(store.race.startsAt) }}
+      <small>{{ store.session().greenFlagAt ? 'set' : 'scheduled' }} ✎</small>
+    </button>
+  </div>
+  <div class="stat">
     <span class="k">Elapsed</span>
     <span class="v">{{ elapsed(store.now()) }}</span>
   </div>
@@ -38,7 +45,7 @@
     </div>
     @if (store.lastManualFlagChange(); as at) {
       <div class="nudge">
-        <span>{{ flagLabel[store.flag()] }} since {{ elapsed(at) }}</span>
+        <span>{{ flagLabel[store.flag()] }} since {{ clock(at) }}</span>
         <button type="button" aria-label="One minute earlier" (click)="store.nudgeFlag(-1)">
           −1 min
         </button>
@@ -75,7 +82,7 @@
   <div class="info axis-info"></div>
   <div class="lanes axis-lanes"><span>Flags</span></div>
   <div class="tl axis">
-    @for (h of hours(); track h.label) {
+    @for (h of ticks(); track h.left) {
       <span class="tick" [style.left.%]="h.left">{{ h.label }}</span>
     }
     <div class="lane flags">
@@ -224,7 +231,7 @@
     <div class="lanes"><span>Driver</span><span>Fuel</span><span>Plan</span></div>
 
     <div class="tl">
-      @for (h of hours(); track h.label) {
+      @for (h of ticks(); track h.left) {
         <i class="grid" [style.left.%]="h.left"></i>
       }
 
@@ -442,8 +449,8 @@
         <table class="log">
           <thead>
             <tr>
-              <th scope="col">Race time</th>
               <th scope="col">Time of day</th>
+              <th scope="col">Race time</th>
               <th scope="col">Ran</th>
               <th scope="col">In box</th>
               <th scope="col">Fuel</th>
@@ -455,8 +462,8 @@
           <tbody>
             @for (r of log.rows; track r.at) {
               <tr>
-                <th scope="row">{{ r.at }}</th>
-                <td>{{ r.clock }}</td>
+                <th scope="row">{{ r.clock }}</th>
+                <td>{{ r.at }}</td>
                 <td>{{ r.ran }}</td>
                 <td>{{ r.box }}</td>
                 <td [class.missing]="r.stop && r.stop.fuel === null">{{ r.fuel }}</td>
@@ -785,5 +792,46 @@
         </footer>
       </div>
     }
+  </dialog>
+}
+
+@if (greenOpen()) {
+  @let green = greenTime();
+  <dialog appModal class="modal" aria-labelledby="green-title" (closed)="greenOpen.set(false)">
+    <header>
+      <span class="k">{{ store.race.name }}</span>
+      <h2 id="green-title">Green flag time</h2>
+      <button type="button" class="x" aria-label="Close" (click)="greenOpen.set(false)">✕</button>
+    </header>
+    <form class="panel" (ngSubmit)="saveGreen()">
+      <p class="hint">
+        The session clock and its {{ mins(store.race.durationMinutes) }} run from the green flag.
+        The scheduled start was {{ clock(store.session().startsAt) }}.
+      </p>
+      <div class="field">
+        <label class="k wide" for="green-at">Green flag at</label>
+        <input
+          id="green-at"
+          type="time"
+          name="green"
+          class="at"
+          step="1"
+          autofocus
+          [(ngModel)]="greenAt"
+        />
+      </div>
+      @if (green.problem) {
+        <p class="problem">{{ green.problem }}</p>
+      }
+      <footer>
+        @if (store.session().greenFlagAt) {
+          <button type="button" class="danger" (click)="clearGreen()">
+            Use the scheduled start
+          </button>
+        }
+        <button type="button" (click)="greenOpen.set(false)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!!green.problem">Save</button>
+      </footer>
+    </form>
   </dialog>
 }

@@ -31,6 +31,11 @@ export type SessionKind = 'practice' | 'qualifying' | 'race';
 export interface Session extends Race {
   eventId: string;
   kind: SessionKind;
+  /**
+   * When the green flag really flew, set by the crew. `startsAt` is the scheduled start.
+   * Once this is set, the session clock and its length run from here instead.
+   */
+  greenFlagAt?: Instant | null;
   /** Who is in each car when the session starts, by car id. Null when nobody has said. */
   startingDriverIds: Record<string, string | null>;
 }
