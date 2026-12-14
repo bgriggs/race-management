@@ -215,9 +215,15 @@ export class PitStore {
     this.patchPlan(carId, { plannedPitAt: null, rangeOverride: null });
   }
 
-  /** Records the fuel for a stop that timing or the geofence detected. */
+  /** Records the fuel for a detected stop, or corrects the fuel on any stop. */
   recordFuel(stopId: string, fuel: FuelAdded): void {
     this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel } : s)));
+  }
+
+  /** Removes a stop the crew logged by mistake, along with the driver change it made. */
+  deleteStop(stop: PitStop): void {
+    this.setDriverAtStop(stop, null);
+    this.allStops.update((stops) => stops.filter((s) => s.id !== stop.id));
   }
 
   /**

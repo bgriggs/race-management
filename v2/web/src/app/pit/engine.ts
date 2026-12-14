@@ -130,6 +130,7 @@ export function fuelWindows(
       end: null,
       startFuelGal: cfg.tankCapacityGal,
       fill: null,
+      stopId: null,
       assumed: false,
       modelUsedGal: null,
       measuredUsedGal: null,
@@ -155,6 +156,7 @@ export function fuelWindows(
         ? cfg.tankCapacityGal
         : Math.min(cfg.tankCapacityGal, before + fuel.gallons),
       fill: fuel,
+      stopId: stop.id,
       assumed: stop.fuel === null,
       modelUsedGal: null,
       measuredUsedGal: null,

@@ -100,7 +100,7 @@
               A driver change is assumed from the time in the box.
             }
           </span>
-          <button type="button" (click)="toggle(car.id, 'log', u.stop)">Record fuel</button>
+          <button type="button" (click)="open(car.id, 'log', u.stop)">Record fuel</button>
         </div>
       }
       <div class="car-head">
@@ -178,212 +178,9 @@
       }
 
       <div class="actions">
-        <button type="button" [class.on]="isOpen(car.id, 'log')" (click)="toggle(car.id, 'log')">
-          Log stop
-        </button>
-        <button
-          type="button"
-          [class.on]="isOpen(car.id, 'adjust')"
-          (click)="toggle(car.id, 'adjust')"
-        >
-          Adjust
-        </button>
+        <button type="button" (click)="open(car.id, 'log')">Log stop</button>
+        <button type="button" (click)="open(car.id, 'adjust')">Adjust</button>
       </div>
-
-      @if (isOpen(car.id, 'log')) {
-        <form class="panel" [class.for-stop]="!!panel()?.stop" (ngSubmit)="saveStop(car.id)">
-          <div class="field">
-            <span class="k">Fuel</span>
-            <label class="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                name="full"
-                [ngModel]="logFull"
-                (ngModelChange)="setFull(car.id, $event)"
-              />
-              <i></i>
-              <span>{{ logFull ? 'Filled full' : 'Splash' }}</span>
-            </label>
-            <label class="gal"
-              ><input type="number" name="gal" min="0" step="0.1" [(ngModel)]="logGallons" />
-              gal</label
-            >
-            @if (!logFull) {
-              <div class="seg">
-                <button type="button" (click)="jugs(1)">1 jug</button>
-                <button type="button" (click)="jugs(2)">2 jugs</button>
-                <button type="button" (click)="noFuel()">No fuel</button>
-              </div>
-            }
-          </div>
-          <label class="field">
-            <span class="k">Driver</span>
-            <select name="driver" [(ngModel)]="logDriver">
-              @if (stopInForm(row); as u) {
-                @if (u.driverUnknown) {
-                  <option value="">Driver changed, pick who</option>
-                  <option value="same">Same driver ({{ u.driverBefore }})</option>
-                } @else {
-                  <option value="">No change</option>
-                }
-              } @else {
-                <option value="">Same driver ({{ row.driver }})</option>
-              }
-              @for (id of car.driverIds; track id) {
-                @for (d of store.drivers; track d.id) {
-                  @if (d.id === id) {
-                    <option [value]="d.id">{{ d.name }}</option>
-                  }
-                }
-              }
-            </select>
-          </label>
-          <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
-            {{
-              panel()?.stop
-                ? 'Save fuel for the ' + elapsed(panel()!.stop!.pitIn) + ' stop'
-                : 'Save stop at ' + elapsed(store.now())
-            }}
-          </button>
-        </form>
-      }
-
-      @if (isOpen(car.id, 'adjust')) {
-        <div class="panel">
-          <div class="field">
-            <span class="k">Pit time</span>
-            <label
-              >in
-              <input type="number" min="1" [(ngModel)]="pitInMinutes" [name]="'pit-' + car.id" />
-              min</label
-            >
-            <button type="button" (click)="setPlannedPit(car.id)">Set</button>
-            @if (store.planFor(car.id).plannedPitAt; as planned) {
-              <button type="button" (click)="store.setPlannedPit(car.id, null)">
-                Clear ({{ elapsed(planned) }})
-              </button>
-            }
-          </div>
-          <div class="field">
-            <span class="k">Range</span>
-            <label
-              ><input type="number" min="1" [(ngModel)]="rangeMinutes" [name]="'range-' + car.id" />
-              min from now</label
-            >
-            <button type="button" (click)="setRange(car.id)">Set</button>
-            @if (store.planFor(car.id).rangeOverride) {
-              <button type="button" (click)="store.setRangeOverride(car.id, null)">Clear</button>
-            }
-          </div>
-          <div class="field col">
-            <span class="k">Fuel source priority</span>
-            @for (src of car.fuel.sources; track src.kind; let i = $index) {
-              <div class="src">
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  [disabled]="i === 0"
-                  (click)="store.moveSource(car.id, i, -1)"
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  [disabled]="i === car.fuel.sources.length - 1"
-                  (click)="store.moveSource(car.id, i, 1)"
-                >
-                  ▼
-                </button>
-                <label class="grow">
-                  <input
-                    type="checkbox"
-                    [checked]="src.enabled"
-                    [disabled]="src.kind === 'time'"
-                    (change)="store.toggleSource(car.id, i)"
-                  />
-                  {{ sourceLabel[src.kind] }}
-                </label>
-                @if (src.kind === 'flowMeter' || src.kind === 'ecu') {
-                  <label
-                    >×
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.5"
-                      max="1.5"
-                      [value]="factorInUse(s, src)"
-                      (change)="setAdjustment(car.id, i, $event)"
-                  /></label>
-                }
-              </div>
-            }
-          </div>
-          <div class="field col settings">
-            <span class="k">Car fuel settings, kept on the car for every race</span>
-            <label
-              ><span>Tank</span>
-              <input
-                type="number"
-                min="1"
-                step="0.5"
-                [value]="car.fuel.tankCapacityGal"
-                (change)="setFuel(car.id, 'tankCapacityGal', $event)"
-              />
-              gal</label
-            >
-            <label
-              ><span>Full tank range</span>
-              <input
-                type="number"
-                min="1"
-                [value]="rangeInUse(s, car)"
-                (change)="setFuel(car.id, 'baselineRangeMinutes', $event)"
-              />
-              min</label
-            >
-            <label
-              ><span>Reserve</span>
-              <input
-                type="number"
-                min="0"
-                [value]="car.fuel.reserveMinutes"
-                (change)="setFuel(car.id, 'reserveMinutes', $event)"
-              />
-              min</label
-            >
-            <label
-              ><span>Yellow range</span> ×
-              <input
-                type="number"
-                min="1"
-                step="0.05"
-                [value]="car.fuel.cautionRangeFactor.yellow"
-                (change)="setCautionFactor(car, 'yellow', $event)"
-            /></label>
-            <label
-              ><span>Code 35/60 range</span> ×
-              <input
-                type="number"
-                min="1"
-                step="0.05"
-                [value]="car.fuel.cautionRangeFactor.code"
-                (change)="setCautionFactor(car, 'code', $event)"
-            /></label>
-            <label
-              ><span>Assume driver change after</span>
-              <input
-                type="number"
-                min="1"
-                [value]="car.fuel.assumeDriverChangeAfterSeconds ?? ''"
-                (change)="setAssumeChange(car.id, $event)"
-              />
-              s in the box</label
-            >
-          </div>
-        </div>
-      }
     </section>
 
     <div class="lanes"><span>Driver</span><span>Fuel</span><span>Plan</span></div>
@@ -412,6 +209,11 @@
           @for (b of row.fuelPast; track b.left) {
             <div
               class="bar fuel-past"
+              [class.click]="!!b.stop"
+              [attr.role]="b.stop ? 'button' : null"
+              [attr.tabindex]="b.stop ? 0 : null"
+              (click)="openStop(car.id, b.stop)"
+              (keydown.enter)="openStop(car.id, b.stop)"
               [style.left.%]="b.left"
               [style.width.%]="b.width"
               [appTip]="b.tip"
@@ -420,10 +222,34 @@
             </div>
           }
           @for (u of row.unrecorded; track u.stop.id) {
-            <div class="unrec" [style.left.%]="u.left" [appTip]="u.tip">⚠ fuel?</div>
+            <button
+              type="button"
+              class="unrec"
+              [style.left.%]="u.left"
+              [appTip]="u.tip"
+              (click)="open(car.id, 'log', u.stop)"
+            >
+              ⚠ fuel?
+            </button>
+          }
+          @for (n of row.noFuel; track n.stop!.id) {
+            <button
+              type="button"
+              class="unrec plain"
+              [style.left.%]="n.left"
+              [appTip]="n.tip"
+              (click)="openStop(car.id, n.stop)"
+            >
+              {{ n.label }}
+            </button>
           }
           <div
             class="bar fuel-used"
+            [class.click]="!!row.fuelUsed.stop"
+            [attr.role]="row.fuelUsed.stop ? 'button' : null"
+            [attr.tabindex]="row.fuelUsed.stop ? 0 : null"
+            (click)="openStop(car.id, row.fuelUsed.stop)"
+            (keydown.enter)="openStop(car.id, row.fuelUsed.stop)"
             [style.left.%]="row.fuelUsed.left"
             [style.width.%]="row.fuelUsed.width"
             [appTip]="row.fuelUsed.tip"
@@ -553,4 +379,220 @@
 
 @if (tip(); as t) {
   <div class="tooltip" [style.left.px]="t.x + 12" [style.top.px]="t.y + 14">{{ t.text }}</div>
+}
+
+@if (dialog(); as d) {
+  @let row = d.row;
+  @let car = row.input.car;
+  @let s = row.s;
+  <dialog appModal class="modal" aria-labelledby="modal-title" (closed)="close()">
+    <header>
+      <span class="k">Car {{ car.number }}</span>
+      <h2 id="modal-title">{{ d.title }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="close()">✕</button>
+    </header>
+
+    @if (d.mode !== 'adjust') {
+      <form class="panel" (ngSubmit)="saveStop(car.id)">
+        <div class="field">
+          <span class="k">Fuel</span>
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              name="full"
+              [ngModel]="logFull"
+              (ngModelChange)="setFull(car.id, $event)"
+            />
+            <i></i>
+            <span>{{ logFull ? 'Filled full' : 'Splash' }}</span>
+          </label>
+          <label class="gal"
+            ><input
+              type="number"
+              name="gal"
+              min="0"
+              step="0.1"
+              autofocus
+              [(ngModel)]="logGallons"
+            />
+            gal</label
+          >
+          @if (!logFull) {
+            <div class="seg">
+              <button type="button" (click)="jugs(1)">1 jug</button>
+              <button type="button" (click)="jugs(2)">2 jugs</button>
+              <button type="button" (click)="noFuel()">No fuel</button>
+            </div>
+          }
+        </div>
+        <label class="field">
+          <span class="k">Driver</span>
+          <select name="driver" [(ngModel)]="logDriver">
+            @if (!d.stop) {
+              <option value="">Same driver ({{ row.driver }})</option>
+            } @else {
+              @if (d.driverUnknown) {
+                <option value="">Driver changed, pick who</option>
+              }
+              <option value="same">Same driver ({{ d.driverBefore }})</option>
+            }
+            @for (id of car.driverIds; track id) {
+              @for (drv of store.drivers; track drv.id) {
+                @if (drv.id === id) {
+                  <option [value]="drv.id">{{ drv.name }}</option>
+                }
+              }
+            }
+          </select>
+        </label>
+        <footer>
+          @if (d.mode === 'edit' && d.stop!.source === 'manual') {
+            <button type="button" class="danger" (click)="deleteStop(d.stop!)">Delete stop</button>
+          }
+          <button type="button" (click)="close()">Cancel</button>
+          <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
+            {{ d.save }}
+          </button>
+        </footer>
+      </form>
+    } @else {
+      <div class="panel">
+        <div class="field">
+          <span class="k">Pit time</span>
+          <label
+            >in
+            <input type="number" min="1" [(ngModel)]="pitInMinutes" [name]="'pit-' + car.id" />
+            min</label
+          >
+          <button type="button" (click)="setPlannedPit(car.id)">Set</button>
+          @if (store.planFor(car.id).plannedPitAt; as planned) {
+            <button type="button" (click)="store.setPlannedPit(car.id, null)">
+              Clear ({{ elapsed(planned) }})
+            </button>
+          }
+        </div>
+        <div class="field">
+          <span class="k">Range</span>
+          <label
+            ><input type="number" min="1" [(ngModel)]="rangeMinutes" [name]="'range-' + car.id" />
+            min from now</label
+          >
+          <button type="button" (click)="setRange(car.id)">Set</button>
+          @if (store.planFor(car.id).rangeOverride) {
+            <button type="button" (click)="store.setRangeOverride(car.id, null)">Clear</button>
+          }
+        </div>
+        <div class="field col">
+          <span class="k">Fuel source priority</span>
+          @for (src of car.fuel.sources; track src.kind; let i = $index) {
+            <div class="src">
+              <button
+                type="button"
+                aria-label="Move up"
+                [disabled]="i === 0"
+                (click)="store.moveSource(car.id, i, -1)"
+              >
+                ▲
+              </button>
+              <button
+                type="button"
+                aria-label="Move down"
+                [disabled]="i === car.fuel.sources.length - 1"
+                (click)="store.moveSource(car.id, i, 1)"
+              >
+                ▼
+              </button>
+              <label class="grow">
+                <input
+                  type="checkbox"
+                  [checked]="src.enabled"
+                  [disabled]="src.kind === 'time'"
+                  (change)="store.toggleSource(car.id, i)"
+                />
+                {{ sourceLabel[src.kind] }}
+              </label>
+              @if (src.kind === 'flowMeter' || src.kind === 'ecu') {
+                <label
+                  >×
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.5"
+                    max="1.5"
+                    [value]="factorInUse(s, src)"
+                    (change)="setAdjustment(car.id, i, $event)"
+                /></label>
+              }
+            </div>
+          }
+        </div>
+        <div class="field col settings">
+          <span class="k">Car fuel settings, kept on the car for every race</span>
+          <label
+            ><span>Tank</span>
+            <input
+              type="number"
+              min="1"
+              step="0.5"
+              [value]="car.fuel.tankCapacityGal"
+              (change)="setFuel(car.id, 'tankCapacityGal', $event)"
+            />
+            gal</label
+          >
+          <label
+            ><span>Full tank range</span>
+            <input
+              type="number"
+              min="1"
+              [value]="rangeInUse(s, car)"
+              (change)="setFuel(car.id, 'baselineRangeMinutes', $event)"
+            />
+            min</label
+          >
+          <label
+            ><span>Reserve</span>
+            <input
+              type="number"
+              min="0"
+              [value]="car.fuel.reserveMinutes"
+              (change)="setFuel(car.id, 'reserveMinutes', $event)"
+            />
+            min</label
+          >
+          <label
+            ><span>Yellow range</span> ×
+            <input
+              type="number"
+              min="1"
+              step="0.05"
+              [value]="car.fuel.cautionRangeFactor.yellow"
+              (change)="setCautionFactor(car, 'yellow', $event)"
+          /></label>
+          <label
+            ><span>Code 35/60 range</span> ×
+            <input
+              type="number"
+              min="1"
+              step="0.05"
+              [value]="car.fuel.cautionRangeFactor.code"
+              (change)="setCautionFactor(car, 'code', $event)"
+          /></label>
+          <label
+            ><span>Assume driver change after</span>
+            <input
+              type="number"
+              min="1"
+              [value]="car.fuel.assumeDriverChangeAfterSeconds ?? ''"
+              (change)="setAssumeChange(car.id, $event)"
+            />
+            s in the box</label
+          >
+        </div>
+        <footer>
+          <button type="button" class="primary" (click)="close()">Done</button>
+        </footer>
+      </div>
+    }
+  </dialog>
 }

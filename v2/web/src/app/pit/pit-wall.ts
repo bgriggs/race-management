@@ -13,6 +13,7 @@ import {
   ProjectedStop,
   RangeSource,
 } from './models';
+import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
 
@@ -44,6 +45,8 @@ interface Bar {
   label: string;
   tip: string;
   color?: string;
+  /** The stop this bar starts at. Clicking the bar opens that stop for editing. */
+  stop?: PitStop;
 }
 
 interface Row {
@@ -53,6 +56,8 @@ interface Row {
   stintMinutes: number | null;
   stintBars: Bar[];
   fuelPast: Bar[];
+  /** Stops that put no fuel in, which open no fuel window of their own. */
+  noFuel: Bar[];
   fuelUsed: Bar;
   fuelLeft: Bar;
   fuelSpread: Bar;
@@ -74,12 +79,12 @@ interface Row {
   }[];
 }
 
-/** `stop` is set when the log form is recording fuel for a stop that was detected earlier. */
+/** `stop` is set when the stop form is recording or correcting a stop that already exists. */
 type Panel = { carId: string; kind: 'adjust' | 'log'; stop?: PitStop };
 
 @Component({
   selector: 'app-pit-wall',
-  imports: [FormsModule, TipDirective],
+  imports: [FormsModule, ModalDirective, TipDirective],
   templateUrl: './pit-wall.html',
   styleUrl: './pit-wall.css',
 })
@@ -152,16 +157,33 @@ export class PitWall {
         };
       });
 
+      const fuelBar = (w: FuelWindow, end: Instant, tip: string): Bar => {
+        const stop = input.stops.find((st) => st.id === w.stopId);
+        return {
+          ...this.bar(w.start, end, this.fillLabel(w), stop ? `${tip} Click to edit.` : tip),
+          stop,
+        };
+      };
       const fuelPast = s.windows
         .slice(0, -1)
         .map((w) =>
-          this.bar(
-            w.start,
+          fuelBar(
+            w,
             w.end!,
-            this.fillLabel(w),
             `${this.fillLabel(w)} at ${this.elapsed(w.start)}, ran ${this.mins((w.end! - w.start) / MIN)}. ${this.usedLabel(w)}`,
           ),
         );
+      const noFuel = input.stops
+        .filter((st) => st.fuel?.gallons === 0 && st.pitIn <= now)
+        .map((stop) => ({
+          ...this.bar(
+            stop.pitIn,
+            stop.pitIn,
+            'No fuel',
+            `Stop at ${this.elapsed(stop.pitIn)} with no fuel. Click to edit.`,
+          ),
+          stop,
+        }));
 
       const first = s.projectedStops[0];
       const opens = s.caution.windowOpensAt;
@@ -174,10 +196,10 @@ export class PitWall {
         stintMinutes: open ? (now - open.start) / MIN : null,
         stintBars,
         fuelPast,
-        fuelUsed: this.bar(
-          current.start,
+        noFuel,
+        fuelUsed: fuelBar(
+          current,
           now,
-          this.fillLabel(current),
           `${this.fillLabel(current)} at ${this.elapsed(current.start)}, ${this.mins((now - current.start) / MIN)} ago`,
         ),
         fuelLeft: this.bar(
@@ -338,29 +360,66 @@ export class PitWall {
     this.store.nowMinute.set(Number((event.target as HTMLInputElement).value));
   }
 
-  protected toggle(carId: string, kind: Panel['kind'], stop?: PitStop): void {
-    const open = this.panel();
-    if (open?.carId === carId && open.kind === kind && open.stop?.id === stop?.id) {
-      this.panel.set(null);
-      return;
-    }
+  /** Opens the dialog for a new stop, an existing stop, or the car's adjustments. */
+  protected open(carId: string, kind: Panel['kind'], stop?: PitStop): void {
     this.pitInMinutes = null;
     this.rangeMinutes = null;
-    this.logDriver = '';
     this.panel.set({ carId, kind, stop });
-    this.fullTank(carId);
+    if (stop?.fuel) {
+      this.logGallons = stop.fuel.gallons;
+      this.logFull = stop.fuel.filledToFull;
+    } else {
+      this.fullTank(carId);
+    }
+    // '' is "same driver" for a new stop, and "nobody has said who" for an existing one.
+    const started = this.stintFrom(carId, stop);
+    this.logDriver = !stop ? '' : !started ? 'same' : (started.driverId ?? '');
   }
 
-  /** The flagged stop the open form is recording, if it belongs to this row. */
-  protected stopInForm(row: Row): Row['unrecorded'][number] | undefined {
-    const id = this.panel()?.stop?.id;
-    return row.unrecorded.find((u) => u.stop.id === id);
+  protected openStop(carId: string, stop: PitStop | undefined): void {
+    if (stop) this.open(carId, 'log', stop);
   }
 
-  protected isOpen(carId: string, kind: Panel['kind']): boolean {
-    const open = this.panel();
-    return open?.carId === carId && open.kind === kind;
+  protected close(): void {
+    this.panel.set(null);
   }
+
+  private stintFrom(carId: string, stop: PitStop | undefined) {
+    const stints = this.store.inputs().find((i) => i.car.id === carId)?.stints ?? [];
+    return stop ? stints.find((st) => st.start === stop.pitIn) : undefined;
+  }
+
+  /** Everything the open dialog shows, for the car and stop it belongs to. */
+  protected readonly dialog = computed(() => {
+    const p = this.panel();
+    const row = this.rows().find((r) => r.input.car.id === p?.carId);
+    if (!p || !row) return null;
+    const stop = row.input.stops.find((st) => st.id === p.stop?.id);
+    const mode =
+      p.kind === 'adjust' ? 'adjust' : !stop ? 'new' : stop.fuel === null ? 'record' : 'edit';
+    const at = this.elapsed(stop?.pitIn ?? this.store.now());
+    const before = stop
+      ? row.input.stints.find(
+          (st) => st.start < stop.pitIn && (st.end === null || st.end >= stop.pitIn),
+        )
+      : undefined;
+    const name = (id: string | null | undefined) =>
+      this.store.drivers.find((d) => d.id === id)?.name ?? 'unknown';
+    return {
+      row,
+      stop,
+      mode,
+      title: {
+        adjust: 'Adjust',
+        new: `Log stop at ${at}`,
+        record: `Record fuel for the ${at} stop`,
+        edit: `Edit the ${at} stop`,
+      }[mode],
+      save: { adjust: '', new: 'Save stop', record: 'Save fuel', edit: 'Save changes' }[mode],
+      driverUnknown: this.stintFrom(row.input.car.id, stop)?.driverId === null,
+      driverBefore: name(before?.driverId),
+    };
+  });
 
   protected setPlannedPit(carId: string): void {
     if (this.pitInMinutes !== null && this.pitInMinutes > 0) {
@@ -453,12 +512,17 @@ export class PitWall {
     const stop = this.panel()?.stop;
     if (stop) {
       this.store.recordFuel(stop.id, fuel);
-      // '' leaves the driver as race data has it, 'same' undoes an assumed change.
+      // '' leaves an unknown driver unknown, 'same' undoes a driver change.
       if (this.logDriver === 'same') this.store.setDriverAtStop(stop, null);
       else if (this.logDriver) this.store.setDriverAtStop(stop, this.logDriver);
     } else {
       this.store.logStop(carId, fuel, this.logDriver || null);
     }
+    this.panel.set(null);
+  }
+
+  protected deleteStop(stop: PitStop): void {
+    this.store.deleteStop(stop);
     this.panel.set(null);
   }
 }

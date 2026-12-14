@@ -252,6 +252,8 @@ export interface FuelWindow {
   startFuelGal: number;
   /** The fuel stop that opened this window. Null for the race start, on a full tank. */
   fill: FuelAdded | null;
+  /** The stop that opened this window. Null for the race start. */
+  stopId: string | null;
   /** True when that stop had no fuel recorded and a fill to full was assumed. */
   assumed: boolean;
   /** For a finished window: what the time model says the car used in it. */
