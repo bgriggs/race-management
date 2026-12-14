@@ -232,6 +232,12 @@ export interface PitStop {
    */
   reportedTimes?: { pitIn: Instant; pitOut: Instant | null };
   /**
+   * On a stop the crew logged: they typed when it happened, where otherwise it is stamped
+   * with the moment they saved it. Typed times are not replaced when race data later
+   * reports the same stop.
+   */
+  timesSetByCrew?: boolean;
+  /**
    * The crew said this detection was not a stop, such as a geofence glitch. It is left out
    * of everything, and kept only so the same detection does not come back from race data.
    */
@@ -429,4 +435,14 @@ export interface DriveTime {
   /** On-track time of the driver's longest stint. */
   longestMs: number;
   inCar: boolean;
+}
+
+/** A pit stop as timing or the geofence reports it, before the crew has said anything. */
+export interface DetectedStop {
+  id: string;
+  carId: string;
+  pitIn: Instant;
+  pitOut: Instant | null;
+  source: Exclude<EventSource, 'manual'>;
+  reportedUsedGal: PitStop['reportedUsedGal'];
 }

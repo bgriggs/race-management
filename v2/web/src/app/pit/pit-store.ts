@@ -1,6 +1,6 @@
 import { computed, Injectable, signal } from '@angular/core';
 
-import { calibrationFactors, computeStrategy, flagAt } from './engine';
+import { calibrationFactors, computeStrategy, flagAt, sameStop } from './engine';
 import {
   JUG_SIZE_GAL,
   MOCK_CARS,
@@ -17,6 +17,7 @@ import {
 } from './mock-data';
 import {
   Car,
+  DetectedStop,
   CarFuelConfig,
   CarInput,
   CarStrategy,
@@ -471,6 +472,7 @@ export class PitStore {
         reportedUsedGal,
         source: 'manual',
         note,
+        timesSetByCrew: pitIn !== now || pitOut !== pitIn,
       },
     ]);
     if (driverId !== null) {
@@ -532,24 +534,75 @@ export class PitStore {
     // A car still in the box keeps its time out, unless the new time in passes it.
     const out = pitOut ?? (stored.pitOut !== null && stored.pitOut < pitIn ? pitIn : stored.pitOut);
     // The first correction of a detected stop keeps what race data said.
+    const manual = stored.source === 'manual';
     const reportedTimes =
-      stored.reportedTimes ??
-      (stored.source === 'manual' ? undefined : { pitIn: stored.pitIn, pitOut: stored.pitOut });
+      stored.reportedTimes ?? (manual ? undefined : { pitIn: stored.pitIn, pitOut: stored.pitOut });
     this.allStops.update((stops) =>
-      stops.map((s) => (s.id === stop.id ? { ...s, pitIn, pitOut: out, reportedTimes } : s)),
+      stops.map((s) =>
+        s.id === stop.id
+          ? { ...s, pitIn, pitOut: out, reportedTimes, timesSetByCrew: manual || undefined }
+          : s,
+      ),
     );
+    this.moveStintEdge(stop.carId, was, pitIn);
+    return true;
+  }
+
+  /** The driver change made at a stop follows the stop to its new time in. */
+  private moveStintEdge(carId: string, was: Instant, to: Instant): void {
+    if (was === to) return;
     this.allStints.update((stints) =>
       stints.map((s) =>
-        s.carId !== stop.carId
+        s.carId !== carId
           ? s
           : s.start === was
-            ? { ...s, start: pitIn }
+            ? { ...s, start: to }
             : s.end === was
-              ? { ...s, end: pitIn }
+              ? { ...s, end: to }
               : s,
       ),
     );
-    return true;
+  }
+
+  /**
+   * Takes a stop from race data: timing or the geofence. This is where the rules about who
+   * wins live.
+   * - Sent again for a stop already known: the times follow race data, unless the crew has
+   *   corrected them, and a detection that was set aside stays set aside.
+   * - For a visit the crew already logged by hand: the two become one stop. The crew's
+   *   fuel, driver and note are kept. Race data's times are used unless the crew typed
+   *   theirs, and then race data's are kept beside them as on any edited stop.
+   * - Otherwise it is a new stop, waiting for the crew to say what fuel went in.
+   */
+  detectStop(detected: DetectedStop): void {
+    const times = { pitIn: detected.pitIn, pitOut: detected.pitOut };
+    const known = this.allStops().find((s) => s.id === detected.id);
+    const logged = known ? null : sameStop(this.liveStops(), detected);
+    const target = known ?? logged;
+    if (!target) {
+      this.allStops.update((stops) => [...stops, { ...detected, fuel: null }]);
+      return;
+    }
+    const crewTimes = !!target.reportedTimes || !!target.timesSetByCrew;
+    this.allStops.update((stops) =>
+      stops.map((s) =>
+        s.id !== target.id
+          ? s
+          : {
+              ...s,
+              id: detected.id,
+              source: detected.source,
+              timesSetByCrew: undefined,
+              ...(crewTimes ? { reportedTimes: times } : times),
+              // What the sensors had counted is taken from whoever saw the car come in.
+              reportedUsedGal:
+                Object.keys(s.reportedUsedGal).length > 0
+                  ? s.reportedUsedGal
+                  : detected.reportedUsedGal,
+            },
+      ),
+    );
+    if (!crewTimes) this.moveStintEdge(target.carId, target.pitIn, detected.pitIn);
   }
 
   /**

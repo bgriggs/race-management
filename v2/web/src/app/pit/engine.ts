@@ -280,6 +280,31 @@ const MIN_MINUTES_FOR_CORRECTION = 5;
  * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
  * exactly what was used.
  */
+/** How far apart a hand-logged stop and a detected one can be and still be one visit. */
+export const SAME_STOP_WINDOW_MS = 2 * 60_000;
+
+/**
+ * The stop the crew logged by hand that a detection from race data is really about, or null
+ * when there is none. They are one visit when their times in the pits come within two
+ * minutes of each other. With more than one candidate the nearest by time in wins.
+ */
+export function sameStop(
+  stops: PitStop[],
+  detected: { carId: string; pitIn: Instant; pitOut: Instant | null },
+): PitStop | null {
+  const out = detected.pitOut ?? detected.pitIn;
+  const near = stops.filter(
+    (s) =>
+      s.source === 'manual' &&
+      !s.dismissed &&
+      s.carId === detected.carId &&
+      s.pitIn <= out + SAME_STOP_WINDOW_MS &&
+      (s.pitOut ?? s.pitIn) >= detected.pitIn - SAME_STOP_WINDOW_MS,
+  );
+  const gap = (s: PitStop) => Math.abs(s.pitIn - detected.pitIn);
+  return near.reduce<PitStop | null>((a, s) => (a === null || gap(s) < gap(a) ? s : a), null);
+}
+
 /**
  * Time on track for each driver of a car so far, in the order the car lists its drivers.
  * Drivers who have not driven yet are included with zero, so it shows who is short of

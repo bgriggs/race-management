@@ -6,6 +6,7 @@ import {
   computeStrategy,
   driveTimes,
   greenMinutes,
+  sameStop,
 } from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
@@ -343,5 +344,35 @@ describe('driveTimes', () => {
     });
     expect(never.stints).toBe(0);
     expect(never.onTrackMs).toBe(0);
+  });
+});
+
+describe('sameStop', () => {
+  const logged = (
+    id: string,
+    from: number,
+    to: number,
+    source: 'manual' | 'geofence' = 'manual',
+  ) => ({
+    id,
+    carId: 'c',
+    pitIn: from * MIN,
+    pitOut: to * MIN,
+    fuel: { gallons: 5, filledToFull: true },
+    reportedUsedGal: {},
+    source,
+  });
+
+  it('matches a hand-logged stop within two minutes, and the nearest of several', () => {
+    const stops = [logged('a', 50, 50), logged('b', 61, 61)];
+    expect(sameStop(stops, { carId: 'c', pitIn: 60 * MIN, pitOut: 62 * MIN })?.id).toBe('b');
+    expect(sameStop(stops, { carId: 'c', pitIn: 52 * MIN, pitOut: null })?.id).toBe('a');
+  });
+
+  it('leaves alone stops that are further away, detected, or on another car', () => {
+    const stops = [logged('a', 50, 50), logged('g', 60, 62, 'geofence')];
+    expect(sameStop(stops, { carId: 'c', pitIn: 53 * MIN, pitOut: 54 * MIN })).toBeNull();
+    expect(sameStop(stops, { carId: 'c', pitIn: 60 * MIN, pitOut: 62 * MIN })).toBeNull();
+    expect(sameStop(stops, { carId: 'other', pitIn: 50 * MIN, pitOut: 51 * MIN })).toBeNull();
   });
 });

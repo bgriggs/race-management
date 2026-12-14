@@ -95,6 +95,103 @@ describe('PitStore sessions', () => {
     expect(store.dismissedStops('car-7')).toHaveLength(0);
   });
 
+  describe('a stop reported by race data', () => {
+    const MIN = 60_000;
+    const practice = () => {
+      const store = new PitStore();
+      store.selectSession('practice-1');
+      store.nowMinute.set(30);
+      return store;
+    };
+    const detection = (store: PitStore, inMin: number, outMin: number) => ({
+      id: 'rm-1',
+      carId: 'car-42',
+      pitIn: store.race.startsAt + inMin * MIN,
+      pitOut: store.race.startsAt + outMin * MIN,
+      source: 'timing' as const,
+      reportedUsedGal: { ecu: 4 },
+    });
+    const stops = (store: PitStore) => store.inputs()[0].stops;
+
+    it('becomes one stop with the one the crew just logged, on race data times', () => {
+      const store = practice();
+      store.logStop('car-42', { gallons: 4, filledToFull: true }, 'd-alex', 'Left front');
+      store.detectStop(detection(store, 28, 29.5));
+
+      expect(stops(store)).toHaveLength(1);
+      const stop = stops(store)[0];
+      expect(stop.id).toBe('rm-1');
+      expect(stop.source).toBe('timing');
+      expect(stop.fuel).toEqual({ gallons: 4, filledToFull: true });
+      expect(stop.note).toBe('Left front');
+      expect(stop.pitIn).toBe(store.race.startsAt + 28 * MIN);
+      expect(stop.pitOut).toBe(store.race.startsAt + 29.5 * MIN);
+      expect(stop.reportedTimes).toBeUndefined();
+      expect(stop.reportedUsedGal).toEqual({ ecu: 4 });
+      // The driver change moved with it.
+      expect(store.inputs()[0].stints.map((s) => [s.driverId, s.start])).toEqual([
+        ['d-brian', store.race.startsAt],
+        ['d-alex', stop.pitIn],
+      ]);
+    });
+
+    it('keeps times the crew typed, with race data beside them', () => {
+      const store = practice();
+      const typed = store.race.startsAt + 26 * MIN;
+      store.logStop(
+        'car-42',
+        { gallons: 4, filledToFull: true },
+        null,
+        undefined,
+        typed,
+        typed + MIN,
+      );
+      const sent = detection(store, 27, 28.5);
+      store.detectStop(sent);
+
+      const stop = stops(store)[0];
+      expect(stops(store)).toHaveLength(1);
+      expect(stop.pitIn).toBe(typed);
+      expect(stop.reportedTimes).toEqual({ pitIn: sent.pitIn, pitOut: sent.pitOut });
+      expect(store.restoreStopTimes(stop)).toBe(true);
+      expect(stops(store)[0].pitIn).toBe(sent.pitIn);
+    });
+
+    it('is a new stop with no fuel recorded when nothing was logged near it', () => {
+      const store = practice();
+      store.logStop(
+        'car-42',
+        { gallons: 4, filledToFull: true },
+        null,
+        undefined,
+        store.race.startsAt + 10 * MIN,
+      );
+      store.detectStop(detection(store, 29, 30));
+      expect(stops(store).map((s) => s.fuel?.gallons ?? null)).toEqual([4, null]);
+    });
+
+    it('sent again, follows race data but not over an edit or a set-aside', () => {
+      const store = practice();
+      store.detectStop(detection(store, 20, 21));
+      store.detectStop(detection(store, 20, 22));
+      expect(stops(store)[0].pitOut).toBe(store.race.startsAt + 22 * MIN);
+
+      store.moveStop(
+        stops(store)[0],
+        store.race.startsAt + 19 * MIN,
+        store.race.startsAt + 21 * MIN,
+      );
+      store.detectStop(detection(store, 20, 23));
+      expect(stops(store)[0].pitIn).toBe(store.race.startsAt + 19 * MIN);
+      expect(stops(store)[0].reportedTimes?.pitOut).toBe(store.race.startsAt + 23 * MIN);
+
+      store.dismissStop(stops(store)[0]);
+      store.detectStop(detection(store, 20, 23));
+      expect(stops(store)).toHaveLength(0);
+      expect(store.dismissedStops('car-42')).toHaveLength(1);
+    });
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');
