@@ -198,6 +198,7 @@
       <div class="actions">
         <button type="button" (click)="open(car.id, 'log', row.inPits?.stop)">Log stop</button>
         <button type="button" (click)="open(car.id, 'adjust')">Adjust</button>
+        <button type="button" (click)="open(car.id, 'history')">Race log</button>
       </div>
     </section>
 
@@ -404,14 +405,61 @@
   @let row = d.row;
   @let car = row.input.car;
   @let s = row.s;
-  <dialog appModal class="modal" aria-labelledby="modal-title" (closed)="close()">
+  <dialog
+    appModal
+    class="modal"
+    [class.wide]="d.mode === 'history'"
+    aria-labelledby="modal-title"
+    (closed)="close()"
+  >
     <header>
       <span class="k">Car {{ car.number }}</span>
       <h2 id="modal-title">{{ d.title }}</h2>
       <button type="button" class="x" aria-label="Close" (click)="close()">✕</button>
     </header>
 
-    @if (d.mode !== 'adjust') {
+    @if (d.log; as log) {
+      <div class="panel">
+        <table class="log">
+          <thead>
+            <tr>
+              <th scope="col">Race time</th>
+              <th scope="col">Time of day</th>
+              <th scope="col">Ran</th>
+              <th scope="col">In box</th>
+              <th scope="col">Fuel</th>
+              <th scope="col">Driver</th>
+              <th scope="col">Note</th>
+              <th scope="col"><span class="sr">Edit</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of log.rows; track r.at) {
+              <tr>
+                <th scope="row">{{ r.at }}</th>
+                <td>{{ r.clock }}</td>
+                <td>{{ r.ran }}</td>
+                <td>{{ r.box }}</td>
+                <td [class.missing]="r.stop && r.stop.fuel === null">{{ r.fuel }}</td>
+                <td>{{ r.driver }}</td>
+                <td class="note-cell">{{ r.note }}</td>
+                <td>
+                  @if (r.stop; as stop) {
+                    <button type="button" (click)="open(car.id, 'log', stop)">
+                      {{ stop.fuel === null ? 'Record' : 'Edit' }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <footer>
+          <span class="sum">{{ log.summary }}</span>
+          <button type="button" class="primary" (click)="close()">Done</button>
+        </footer>
+      </div>
+    } @else if (d.mode !== 'adjust') {
       <form class="panel" (ngSubmit)="saveStop(car.id)">
         <div class="field">
           <span class="k">Fuel</span>

@@ -82,7 +82,20 @@ interface Row {
 }
 
 /** `stop` is set when the stop form is recording or correcting a stop that already exists. */
-type Panel = { carId: string; kind: 'adjust' | 'log'; stop?: PitStop };
+type Panel = { carId: string; kind: 'adjust' | 'log' | 'history'; stop?: PitStop };
+
+/** One line of a car's race log: the start, or a stop. */
+interface LogRow {
+  at: string;
+  clock: string;
+  /** Time on track since the start or the stop before. */
+  ran: string;
+  box: string;
+  fuel: string;
+  driver: string;
+  note: string;
+  stop?: PitStop;
+}
 
 @Component({
   selector: 'app-pit-wall',
@@ -425,7 +438,15 @@ export class PitWall {
     if (!p || !row) return null;
     const stop = row.input.stops.find((st) => st.id === p.stop?.id);
     const mode =
-      p.kind === 'adjust' ? 'adjust' : !stop ? 'new' : stop.fuel === null ? 'record' : 'edit';
+      p.kind === 'adjust'
+        ? 'adjust'
+        : p.kind === 'history'
+          ? 'history'
+          : !stop
+            ? 'new'
+            : stop.fuel === null
+              ? 'record'
+              : 'edit';
     const at = this.elapsed(stop?.pitIn ?? this.store.now());
     const before = stop
       ? row.input.stints.find(
@@ -440,11 +461,19 @@ export class PitWall {
       mode,
       title: {
         adjust: 'Adjust',
+        history: 'Race log',
         new: `Log stop at ${at}`,
         record: `Record fuel for the ${at} stop`,
         edit: `Edit the ${at} stop`,
       }[mode],
-      save: { adjust: '', new: 'Save stop', record: 'Save fuel', edit: 'Save changes' }[mode],
+      save: {
+        adjust: '',
+        history: '',
+        new: 'Save stop',
+        record: 'Save fuel',
+        edit: 'Save changes',
+      }[mode],
+      log: mode === 'history' ? this.raceLog(row.input) : null,
       driverUnknown: this.stintFrom(row.input.car.id, stop)?.driverId === null,
       driverBefore: name(before?.driverId),
     };
@@ -549,6 +578,60 @@ export class PitWall {
       this.store.logStop(carId, fuel, this.logDriver || null, note);
     }
     this.panel.set(null);
+  }
+
+  /** Every stop the car has made, in order, after a line for the start. */
+  private raceLog(input: CarInput): { rows: LogRow[]; summary: string } {
+    const name = (id: string | null | undefined) =>
+      this.store.drivers.find((d) => d.id === id)?.name ?? 'Unknown';
+    const start = this.store.race.startsAt;
+    const stints = [...input.stints].sort((a, b) => a.start - b.start);
+    const stops = [...input.stops].sort((a, b) => a.pitIn - b.pitIn);
+    const rows: LogRow[] = [
+      {
+        at: this.elapsed(start),
+        clock: this.clock(start),
+        ran: '',
+        box: '',
+        fuel: 'Start, full',
+        driver: name(stints[0]?.driverId),
+        note: '',
+      },
+    ];
+    let onTrackFrom = start;
+    let gallons = 0;
+    let boxMs = 0;
+    for (const stop of stops) {
+      const before = stints.find(
+        (st) => st.start < stop.pitIn && (st.end === null || st.end >= stop.pitIn),
+      );
+      const started = stints.find((st) => st.start === stop.pitIn);
+      rows.push({
+        at: this.elapsed(stop.pitIn),
+        clock: this.clock(stop.pitIn),
+        ran: this.mins((stop.pitIn - onTrackFrom) / MIN),
+        box: stop.pitOut === null ? 'In pits' : this.timer(stop.pitOut - stop.pitIn),
+        fuel:
+          stop.fuel === null
+            ? 'Not recorded'
+            : stop.fuel.gallons === 0
+              ? 'None'
+              : `${this.gal(stop.fuel.gallons)} gal, ${stop.fuel.filledToFull ? 'full' : 'splash'}`,
+        driver: started
+          ? `${name(before?.driverId)} to ${name(started.driverId)}`
+          : `${name(before?.driverId)} stays in`,
+        note: stop.note ?? '',
+        stop,
+      });
+      onTrackFrom = stop.pitOut ?? stop.pitIn;
+      gallons += stop.fuel?.gallons ?? 0;
+      boxMs += (stop.pitOut ?? stop.pitIn) - stop.pitIn;
+    }
+    const n = stops.length;
+    return {
+      rows,
+      summary: `${n} ${n === 1 ? 'stop' : 'stops'}, ${this.gal(gallons)} gal recorded, ${this.timer(boxMs)} in the box`,
+    };
   }
 
   protected deleteStop(stop: PitStop): void {

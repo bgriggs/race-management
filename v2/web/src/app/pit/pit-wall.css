@@ -777,3 +777,51 @@ button.unrec {
 .modal .panel .k {
   min-width: 3.4rem;
 }
+
+.modal.wide {
+  width: min(56rem, calc(100vw - 2rem));
+}
+.modal .panel {
+  overflow: auto;
+}
+.log {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.log th,
+.log td {
+  padding: 0.3rem 0.6rem 0.3rem 0;
+  border-bottom: 1px solid #333;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.log thead th {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+.log tbody th {
+  font-weight: 600;
+}
+.log .note-cell {
+  white-space: normal;
+}
+.log td.missing {
+  color: var(--warning);
+}
+.log td button {
+  padding: 0.1rem 0.5rem;
+}
+.modal .sum {
+  margin-right: auto;
+  align-self: center;
+  color: var(--ink-2);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
