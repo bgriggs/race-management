@@ -15,7 +15,7 @@ const car: Car = {
     baselineRangeMinutes: 100,
     reserveMinutes: 0,
     sources: [{ kind: 'time', enabled: true, adjustmentFactor: 1 }],
-    cautionRangeFactor: { yellow: 1.5, code35: 1.5, code60: 1.5 },
+    cautionRangeFactor: { yellow: 1.5, code: 1.5 },
     telemetryStaleSeconds: 60,
     assumeDriverChangeAfterSeconds: null,
   },

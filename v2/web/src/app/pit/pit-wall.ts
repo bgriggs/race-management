@@ -6,6 +6,7 @@ import {
   CarStrategy,
   Correction,
   FuelSourceConfig,
+  Flag,
   FuelWindow,
   Instant,
   PitStop,
@@ -29,12 +30,11 @@ const SOURCE_LABEL: Record<RangeSource, string> = {
   time: 'Time',
 };
 
-const FLAG_SHORT = { yellow: 'Y', code35: 'C35', code60: 'C60', red: 'Red' } as const;
+const FLAG_SHORT = { yellow: 'Y', code: 'Code', red: 'Red' } as const;
 const FLAG_LABEL = {
   green: 'Green',
   yellow: 'Yellow',
-  code35: 'Code 35',
-  code60: 'Code 60',
+  code: 'Code 35/60',
   red: 'Red',
 } as const;
 
@@ -88,6 +88,7 @@ export class PitWall {
   protected readonly tip = inject(TipService).tip;
   protected readonly sourceLabel = SOURCE_LABEL;
   protected readonly flagLabel = FLAG_LABEL;
+  protected readonly flagChoices: Flag[] = ['green', 'yellow', 'code', 'red'];
 
   protected readonly panel = signal<Panel | null>(null);
   // Form fields for the open panel.

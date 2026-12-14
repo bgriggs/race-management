@@ -61,8 +61,7 @@ h1 {
 .flag-chip[data-flag='yellow'] i {
   background: var(--warning);
 }
-.flag-chip[data-flag='code35'] i,
-.flag-chip[data-flag='code60'] i {
+.flag-chip[data-flag='code'] i {
   background: var(--serious);
 }
 .flag-chip[data-flag='red'] i {
@@ -435,8 +434,7 @@ select {
 .flag[data-flag='yellow'] {
   background: var(--warning);
 }
-.flag[data-flag='code35'],
-.flag[data-flag='code60'] {
+.flag[data-flag='code'] {
   background: var(--serious);
 }
 .flag[data-flag='red'] {
@@ -626,4 +624,47 @@ select {
   border: 1px solid var(--warning);
   background: none;
   color: var(--ink);
+}
+
+.flags-set {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.flags-set button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+}
+.flags-set button i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--good);
+}
+.flags-set button[data-flag='yellow'] i {
+  background: var(--warning);
+}
+.flags-set button[data-flag='code'] i {
+  background: var(--serious);
+}
+.flags-set button[data-flag='red'] i {
+  background: var(--critical);
+}
+.flags-set button.on {
+  background: #4a4a4a;
+  box-shadow: inset 0 -2px 0 var(--ink);
+  font-weight: 600;
+}
+.nudge {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+.nudge button {
+  padding: 0.05rem 0.4rem;
 }

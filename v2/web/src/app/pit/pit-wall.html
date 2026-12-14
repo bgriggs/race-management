@@ -13,9 +13,30 @@
   </div>
   <div class="stat">
     <span class="k">Track</span>
-    <span class="v flag-chip" [attr.data-flag]="store.flag()"
-      ><i></i>{{ flagLabel[store.flag()] }}</span
-    >
+    <div class="flags-set" role="group" aria-label="Set the flag">
+      @for (f of flagChoices; track f) {
+        <button
+          type="button"
+          [attr.data-flag]="f"
+          [class.on]="store.flag() === f"
+          [attr.aria-pressed]="store.flag() === f"
+          (click)="store.setFlag(f)"
+        >
+          <i></i>{{ flagLabel[f] }}
+        </button>
+      }
+    </div>
+    @if (store.lastManualFlagChange(); as at) {
+      <div class="nudge">
+        <span>{{ flagLabel[store.flag()] }} since {{ elapsed(at) }}</span>
+        <button type="button" aria-label="One minute earlier" (click)="store.nudgeFlag(-1)">
+          −1 min
+        </button>
+        <button type="button" aria-label="One minute later" (click)="store.nudgeFlag(1)">
+          +1 min
+        </button>
+      </div>
+    }
   </div>
   <label class="scrub">
     <span class="k">Mock clock: drag to move through the race</span>

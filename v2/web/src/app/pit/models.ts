@@ -21,9 +21,13 @@ export interface Race {
   durationMinutes: number;
 }
 
-export type Flag = 'green' | 'yellow' | 'code35' | 'code60' | 'red';
+/**
+ * `code` is a code 35 or a code 60. They are one flag here because they stretch the fuel
+ * the same way.
+ */
+export type Flag = 'green' | 'yellow' | 'code' | 'red';
 /** Flags under which the car keeps moving but burns less fuel. */
-export type CautionFlag = 'yellow' | 'code35' | 'code60';
+export type CautionFlag = 'yellow' | 'code';
 
 /** A period that was not green. Green is the absence of a period. */
 export interface FlagPeriod {

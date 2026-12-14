@@ -18,6 +18,8 @@ import {
   CarInput,
   CarStrategy,
   CrewPlan,
+  Flag,
+  FlagPeriod,
   Driver,
   FuelAdded,
   Instant,
@@ -49,12 +51,12 @@ export class PitStore {
   private readonly plans = signal<Record<string, CrewPlan>>({});
 
   // Only what has happened by the mock clock is visible, and anything still running is open.
+  private readonly allFlags = signal<FlagPeriod[]>(MOCK_FLAGS);
   readonly flags = computed(() => {
     const now = this.now();
-    return MOCK_FLAGS.filter((f) => f.start <= now).map((f) => ({
-      ...f,
-      end: f.end !== null && f.end > now ? null : f.end,
-    }));
+    return this.allFlags()
+      .filter((f) => f.start <= now)
+      .map((f) => ({ ...f, end: f.end !== null && f.end > now ? null : f.end }));
   });
   readonly flag = computed(() => flagAt(this.flags(), this.now()));
 
@@ -91,6 +93,55 @@ export class PitStore {
     }
     return out;
   });
+
+  /**
+   * When the crew last changed the flag by hand, if that is the latest change. Null when
+   * the current flag came from timing, which the crew does not correct.
+   */
+  readonly lastManualFlagChange = computed<Instant | null>(() => {
+    const flags = this.flags();
+    const open = flags.find((f) => f.end === null);
+    if (open) return open.source === 'manual' ? open.start : null;
+    const last = [...flags].sort((a, b) => (b.end ?? 0) - (a.end ?? 0))[0];
+    return last && last.source === 'manual' ? last.end : null;
+  });
+
+  /** Sets the flag from now on. For races where timing gives no flag data. */
+  setFlag(flag: Flag): void {
+    const now = this.now();
+    if (flag === this.flag()) return;
+    this.allFlags.update((flags) => {
+      // Whatever was out ends now, and anything after now is replaced.
+      const kept = flags
+        .filter((f) => f.start < now)
+        .map((f) =>
+          f.end === null || f.end > now ? { ...f, end: now, source: 'manual' as const } : f,
+        );
+      return flag === 'green'
+        ? kept
+        : [...kept, { flag, start: now, end: null, source: 'manual' as const }];
+    });
+  }
+
+  /** Moves the latest manual flag change earlier or later, for when the crew was late to it. */
+  nudgeFlag(minutes: number): void {
+    const at = this.lastManualFlagChange();
+    if (at === null) return;
+    const now = this.now();
+    this.allFlags.update((flags) => {
+      // The change cannot move before the start of whatever it ended, or past now.
+      const ended = flags.find((f) => f.end === at);
+      const floor = ended ? ended.start + MIN : this.race.startsAt;
+      const to = Math.min(now, Math.max(floor, at + minutes * MIN));
+      return flags.map((f) =>
+        f.end === at
+          ? { ...f, end: to }
+          : f.start === at && f.end === null
+            ? { ...f, start: to }
+            : f,
+      );
+    });
+  }
 
   planFor(carId: string): CrewPlan {
     return this.plans()[carId] ?? NO_PLAN;

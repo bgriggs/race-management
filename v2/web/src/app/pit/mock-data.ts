@@ -36,7 +36,7 @@ export const MOCK_RACE: Race = {
 export const MOCK_FLAGS: FlagPeriod[] = [
   { flag: 'yellow', start: at(62), end: at(74), source: 'timing' },
   { flag: 'red', start: at(128), end: at(139), source: 'timing' },
-  { flag: 'code60', start: at(163), end: at(170), source: 'timing' },
+  { flag: 'code', start: at(163), end: at(170), source: 'timing' },
 ];
 
 // Every driver starts at 1.0. What they really burn is hidden in TRUE_DRIVER_FACTOR below,
@@ -51,7 +51,7 @@ export const MOCK_DRIVERS: Driver[] = [
   { id: 'd-kim', name: 'Kim', fuelFactor: 1 },
 ];
 
-const CAUTION = { yellow: 1.5, code35: 1.5, code60: 1.5 };
+const CAUTION = { yellow: 1.5, code: 1.5 };
 
 export const MOCK_CARS: Car[] = [
   {
