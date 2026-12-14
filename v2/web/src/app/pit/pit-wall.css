@@ -863,3 +863,40 @@ button.unrec {
   border: 0;
   border-radius: 4px;
 }
+
+.hint {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 30rem;
+}
+
+.field.cal .k {
+  width: 9.5rem;
+}
+
+.field.cal input {
+  width: 5rem;
+}
+
+.field.cal .factor {
+  margin-left: 0.6rem;
+  color: var(--ink-2);
+}
+
+.field.cal .factor.warn {
+  color: #e6b34a;
+}
+
+.calibrated {
+  margin-top: 0.5rem;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+
+.actions {
+  flex-wrap: wrap;
+}
+
+.actions button {
+  white-space: nowrap;
+}

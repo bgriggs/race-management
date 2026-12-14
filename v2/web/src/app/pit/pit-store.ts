@@ -1,6 +1,6 @@
 import { computed, Injectable, signal } from '@angular/core';
 
-import { computeStrategy, flagAt } from './engine';
+import { calibrationFactors, computeStrategy, flagAt } from './engine';
 import {
   JUG_SIZE_GAL,
   MOCK_CARS,
@@ -27,8 +27,10 @@ import {
   EventEntry,
   FuelAdded,
   FuelTelemetry,
+  FuelUsedChannel,
   Instant,
   PitStop,
+  PreRaceCalibration,
   RaceEvent,
   Session,
   Stint,
@@ -439,6 +441,42 @@ export class PitStore {
     this.cars.update((cars) =>
       cars.map((c) => (c.id === carId ? { ...c, fuel: { ...c.fuel, ...patch, ...stamp } } : c)),
     );
+  }
+
+  /** Every pre-race calibration done by hand, oldest first. */
+  readonly calibrations = signal<PreRaceCalibration[]>([]);
+
+  /** The latest calibration of a car in the session on the pit wall. */
+  calibrationFor(carId: string): PreRaceCalibration | undefined {
+    const mine = this.calibrations().filter(
+      (c) => c.carId === carId && c.sessionId === this.session().id,
+    );
+    return mine[mine.length - 1];
+  }
+
+  /**
+   * Calibrates a car's fuel channels after a pre-race session. The car started full and
+   * took `gallonsAdded` to fill again. The factors go straight onto the car, so the race
+   * starts from them. Later fills in a race can still correct them.
+   */
+  calibrate(
+    carId: string,
+    gallonsAdded: number,
+    reportedUsedGal: Partial<Record<FuelUsedChannel, number>>,
+  ): void {
+    const factors = calibrationFactors(gallonsAdded, reportedUsedGal);
+    if (Object.keys(factors).length === 0) return;
+    const now = this.now();
+    this.patchSources(carId, (sources) =>
+      sources.map((s) => {
+        const factor = factors[s.kind as FuelUsedChannel];
+        return factor === undefined ? s : { ...s, adjustmentFactor: factor, factorSetAt: now };
+      }),
+    );
+    this.calibrations.update((all) => [
+      ...all,
+      { carId, sessionId: this.session().id, at: now, gallonsAdded, reportedUsedGal, factors },
+    ]);
   }
 
   /** Cars whose corrected values from this race have been saved as their starting values. */

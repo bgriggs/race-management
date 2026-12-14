@@ -65,7 +65,15 @@ An event is a race weekend. It holds the Red Mist link, the cars and drivers the
 
 Each session has its own stints, stops and flags. A stop logged in practice does not show up in the race. Each session also says who starts in each car.
 
-Practice and qualifying sessions are there to calibrate before the race. A fill to full in one of them corrects the full-tank range and the sensor factors the same way it does in a race. In a pre-race session the crew can keep those corrected values as the car's starting values at any time, so the race starts from them. In a race that offer appears when the race is over.
+Practice and qualifying sessions are there to calibrate before the race. Calibration is done by hand, with the "Pre-race calibration" button each car has on the pit wall in a practice or qualifying session:
+
+- The car starts the session with a full tank. After the session the crew fills it again and types how many gallons went in. That is what the car used.
+- The crew types what each fuel channel read as fuel used. The channels are the car's flow meter and ECU.
+- Each channel's factor becomes the gallons that went in over its reading. With 6 gal in, an ECU reading of 5 gal gives the ECU a factor of 1.20, and a flow meter reading of 5.5 gal gives it 1.09.
+- Saving puts the factors on the car, so the race starts from them. Fills to full during the race still correct them.
+- A channel left blank is not changed. A factor below 0.70 or above 1.40 is flagged as a likely typo but can still be saved.
+
+The calibration does not touch the full-tank range or the level sender. In a race, the offer to keep corrected values on the car still appears when the race is over.
 
 The Red Mist link follows the old implementation (`services/cloud/Cloud.Shared/Database/Models/Race.cs`, `ui/race-management-cloud/src/app/settings/races`, ADR-0008):
 

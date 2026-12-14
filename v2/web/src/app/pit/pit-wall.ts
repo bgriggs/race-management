@@ -7,6 +7,7 @@ import {
   Correction,
   FuelSourceConfig,
   Flag,
+  FuelUsedChannel,
   FuelWindow,
   Instant,
   PitStop,
@@ -14,6 +15,7 @@ import {
   RangeSource,
   Session,
 } from './models';
+import { calibrationFactors } from './engine';
 import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
@@ -83,7 +85,9 @@ interface Row {
 }
 
 /** `stop` is set when the stop form is recording or correcting a stop that already exists. */
-type Panel = { carId: string; kind: 'adjust' | 'log' | 'history'; stop?: PitStop };
+type Panel = { carId: string; kind: 'adjust' | 'log' | 'history' | 'calibrate'; stop?: PitStop };
+
+const CHANNELS: readonly FuelUsedChannel[] = ['flowMeter', 'ecu'];
 
 /** One line of a car's race log: the start, or a stop. */
 interface LogRow {
@@ -119,6 +123,9 @@ export class PitWall {
   protected logFull = false;
   protected logDriver = '';
   protected logNote = '';
+  // The pre-race calibration form.
+  protected calGallons: number | null = null;
+  protected calReadings: Record<FuelUsedChannel, number | null> = { flowMeter: null, ecu: null };
 
   protected readonly hours = computed(() =>
     Array.from({ length: Math.floor(this.store.race.durationMinutes / 60) + 1 }, (_, h) => ({
@@ -420,6 +427,19 @@ export class PitWall {
     this.pitInMinutes = null;
     this.rangeMinutes = null;
     this.panel.set({ carId, kind, stop });
+    if (kind === 'calibrate') {
+      // Start from the last calibration of this session, or from what the car is reporting.
+      const last = this.store.calibrationFor(carId);
+      const telemetry = this.store.inputs().find((i) => i.car.id === carId)?.telemetry;
+      const live = telemetry?.receivedAt ? telemetry.usedSinceFillGal : {};
+      const round = (v: number | undefined) => (v === undefined ? null : Math.round(v * 10) / 10);
+      this.calGallons = last?.gallonsAdded ?? null;
+      this.calReadings = {
+        flowMeter: last ? (last.reportedUsedGal.flowMeter ?? null) : round(live.flowMeter),
+        ecu: last ? (last.reportedUsedGal.ecu ?? null) : round(live.ecu),
+      };
+      return;
+    }
     if (stop?.fuel) {
       this.logGallons = stop.fuel.gallons;
       this.logFull = stop.fuel.filledToFull;
@@ -452,8 +472,8 @@ export class PitWall {
     if (!p || !row) return null;
     const stop = row.input.stops.find((st) => st.id === p.stop?.id);
     const mode =
-      p.kind === 'adjust'
-        ? 'adjust'
+      p.kind === 'adjust' || p.kind === 'calibrate'
+        ? p.kind
         : p.kind === 'history'
           ? 'history'
           : !stop
@@ -475,6 +495,7 @@ export class PitWall {
       mode,
       title: {
         adjust: 'Adjust',
+        calibrate: 'Pre-race calibration',
         history: 'Race log',
         new: `Log stop at ${at}`,
         record: `Record fuel for the ${at} stop`,
@@ -482,6 +503,7 @@ export class PitWall {
       }[mode],
       save: {
         adjust: '',
+        calibrate: 'Save to car',
         history: '',
         new: 'Save stop',
         record: 'Save fuel',
@@ -492,6 +514,58 @@ export class PitWall {
       driverBefore: name(before?.driverId),
     };
   });
+
+  /**
+   * The car's channels that count fuel used, each with what the form would set its factor
+   * to. `to` is null until both the gallons and that channel's reading are typed.
+   */
+  protected calRows(car: CarInput['car']) {
+    const readings: Partial<Record<FuelUsedChannel, number>> = {};
+    for (const k of CHANNELS) {
+      const v = this.calReadings[k];
+      if (v !== null && v > 0) readings[k] = v;
+    }
+    const factors = calibrationFactors(this.calGallons ?? 0, readings);
+    return car.fuel.sources
+      .filter((s) => CHANNELS.includes(s.kind as FuelUsedChannel))
+      .map((s) => {
+        const kind = s.kind as FuelUsedChannel;
+        const to = factors[kind] ?? null;
+        return {
+          kind,
+          label: SOURCE_LABEL[kind],
+          from: s.adjustmentFactor,
+          to,
+          // Sensors are rarely this far out, so a typo is more likely.
+          suspect: to !== null && (to < 0.7 || to > 1.4),
+        };
+      });
+  }
+
+  protected canCalibrate(car: CarInput['car']): boolean {
+    return this.calRows(car).some((r) => r.to !== null);
+  }
+
+  protected saveCalibration(car: CarInput['car']): void {
+    const rows = this.calRows(car).filter((r) => r.to !== null);
+    if (rows.length === 0 || this.calGallons === null) return;
+    this.store.calibrate(
+      car.id,
+      this.calGallons,
+      Object.fromEntries(rows.map((r) => [r.kind, this.calReadings[r.kind]!])),
+    );
+    this.close();
+  }
+
+  /** The car's last calibration in this session, in words. */
+  protected calibrationLabel(carId: string): string | null {
+    const c = this.store.calibrationFor(carId);
+    if (!c) return null;
+    const parts = CHANNELS.filter((k) => c.factors[k] !== undefined).map(
+      (k) => `${SOURCE_LABEL[k]} ×${c.factors[k]!.toFixed(2)}`,
+    );
+    return `Calibrated from ${c.gallonsAdded} gal: ${parts.join(', ')}`;
+  }
 
   protected setPlannedPit(carId: string): void {
     if (this.pitInMinutes !== null && this.pitInMinutes > 0) {
@@ -545,9 +619,11 @@ export class PitWall {
 
   /** After the flag: whether this car learned something worth keeping for next race. */
   protected canSaveToCar(s: CarStrategy): boolean {
-    // A practice or qualifying session is there to calibrate, so it can be kept at any time.
-    const done = this.store.now() >= this.store.raceEnd || this.store.race.kind !== 'race';
-    return done && s.corrections.some((c) => c.target !== 'driverFuelFactor');
+    return (
+      this.store.race.kind === 'race' &&
+      this.store.now() >= this.store.raceEnd &&
+      s.corrections.some((c) => c.target !== 'driverFuelFactor')
+    );
   }
 
   /** The default for a stop: the gallons a fill to full should take, marked as full. */

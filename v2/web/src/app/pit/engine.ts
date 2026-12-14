@@ -13,6 +13,7 @@ import {
   Flag,
   FlagPeriod,
   FuelSourceKind,
+  FuelUsedChannel,
   FuelWindow,
   Instant,
   PitStop,
@@ -278,6 +279,23 @@ const MIN_MINUTES_FOR_CORRECTION = 5;
  * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
  * exactly what was used.
  */
+/**
+ * Channel factors from a known fill: the car used `gallonsAdded`, and each channel said it
+ * used something else. 6 gallons in against an ECU reading of 5 gives the ECU 1.2.
+ */
+export function calibrationFactors(
+  gallonsAdded: number,
+  reportedUsedGal: Partial<Record<FuelUsedChannel, number>>,
+): Partial<Record<FuelUsedChannel, number>> {
+  const factors: Partial<Record<FuelUsedChannel, number>> = {};
+  if (!(gallonsAdded > 0)) return factors;
+  for (const kind of ['flowMeter', 'ecu'] as const) {
+    const reading = reportedUsedGal[kind];
+    if (reading !== undefined && reading > 0) factors[kind] = gallonsAdded / reading;
+  }
+  return factors;
+}
+
 export function calibrate(
   input: CarInput,
   race: Race,

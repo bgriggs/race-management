@@ -70,4 +70,26 @@ describe('PitStore sessions', () => {
     expect(store.event().sessions).toHaveLength(4);
     expect(store.session().id).not.toBe('warm-up');
   });
+
+  it('puts a pre-race calibration on the car, where the race picks it up', () => {
+    const store = new PitStore();
+    store.selectSession('practice-1');
+    store.nowMinute.set(60);
+    store.calibrate('car-42', 6, { ecu: 5, flowMeter: 5.5 });
+
+    const factor = (kind: string) =>
+      store
+        .cars()
+        .find((c) => c.id === 'car-42')!
+        .fuel.sources.find((s) => s.kind === kind)!.adjustmentFactor;
+    expect(factor('ecu')).toBeCloseTo(1.2);
+    expect(factor('flowMeter')).toBeCloseTo(6 / 5.5);
+    expect(factor('time')).toBe(1);
+    expect(store.calibrationFor('car-42')?.gallonsAdded).toBe(6);
+
+    store.selectSession('race-2');
+    const ecu = store.inputs()[0].car.fuel.sources.find((s) => s.kind === 'ecu')!;
+    expect(ecu.adjustmentFactor).toBeCloseTo(1.2);
+    expect(store.calibrationFor('car-42')).toBeUndefined();
+  });
 });

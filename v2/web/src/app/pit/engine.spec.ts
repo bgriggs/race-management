@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assumeDriverChanged, computeStrategy, greenMinutes } from './engine';
+import { assumeDriverChanged, calibrationFactors, computeStrategy, greenMinutes } from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
 const MIN = 60_000;
@@ -272,5 +272,19 @@ describe('computeStrategy', () => {
     const late = withRange(230 * MIN, 30);
     expect(late.projectedStops.length).toBe(3);
     expect(late.caution.call).toBe('pit');
+  });
+});
+
+describe('calibrationFactors', () => {
+  it('sets each channel to the gallons that went in over what it read', () => {
+    const f = calibrationFactors(6, { ecu: 5, flowMeter: 5.5 });
+    expect(f.ecu).toBeCloseTo(1.2);
+    expect(f.flowMeter).toBeCloseTo(6 / 5.5);
+  });
+
+  it('leaves out a channel with no reading, and everything without gallons', () => {
+    expect(calibrationFactors(6, { ecu: 5 })).toEqual({ ecu: 1.2 });
+    expect(calibrationFactors(6, { ecu: 0 })).toEqual({});
+    expect(calibrationFactors(0, { ecu: 5 })).toEqual({});
   });
 });

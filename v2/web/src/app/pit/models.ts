@@ -105,6 +105,25 @@ export interface Driver {
 /** Where a range estimate can come from, besides the crew chief setting it by hand. */
 export type FuelSourceKind = 'flowMeter' | 'ecu' | 'levelSender' | 'time';
 
+/** The channels that count gallons used. A known amount of fuel going in calibrates them. */
+export type FuelUsedChannel = 'flowMeter' | 'ecu';
+
+/**
+ * A calibration done by hand after a practice or qualifying session. The car started the
+ * session full, so the gallons it took to fill it again are what it used. Each channel's
+ * factor becomes those gallons over what the channel said was used.
+ */
+export interface PreRaceCalibration {
+  carId: string;
+  sessionId: string;
+  at: Instant;
+  gallonsAdded: number;
+  /** What each channel read as fuel used, before any factor. Channels left blank are absent. */
+  reportedUsedGal: Partial<Record<FuelUsedChannel, number>>;
+  /** The factor each of those channels was given. */
+  factors: Partial<Record<FuelUsedChannel, number>>;
+}
+
 export interface FuelSourceConfig {
   kind: FuelSourceKind;
   enabled: boolean;
