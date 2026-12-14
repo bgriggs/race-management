@@ -571,3 +571,53 @@ select {
   color: var(--ink);
   font-weight: 600;
 }
+
+.info.flagged {
+  box-shadow: inset 4px 0 0 var(--warning);
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--warning);
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+.alert > span:first-child {
+  color: var(--warning);
+  font-size: 1rem;
+}
+.alert button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.unrec {
+  position: absolute;
+  top: -3px;
+  z-index: 2;
+  transform: translateX(-50%);
+  height: 28px;
+  line-height: 26px;
+  padding: 0 0.35rem;
+  box-sizing: border-box;
+  border: 1px solid var(--warning);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+/* The form that records fuel for a flagged stop opens right under its alert. */
+.info {
+  display: flex;
+  flex-direction: column;
+}
+.info .alert {
+  order: -2;
+}
+.info .panel.for-stop {
+  order: -1;
+  margin: 0 0 0.6rem;
+}

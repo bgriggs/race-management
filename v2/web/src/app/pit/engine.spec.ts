@@ -173,6 +173,51 @@ describe('computeStrategy', () => {
     expect(s.active.remainingGal).toBeCloseTo(8.9);
   });
 
+  it('flags a stop the car has left with no fuel recorded, and assumes none went in', () => {
+    const detected = {
+      id: 'p',
+      carId: 'c',
+      pitIn: 80 * MIN,
+      pitOut: 82 * MIN,
+      fuel: null,
+      reportedUsedGal: {},
+      source: 'geofence' as const,
+    };
+    const inBox = computeStrategy(input({ stops: [detected] }), race, [], 81 * MIN, 6);
+    expect(inBox.unrecordedStops).toHaveLength(0);
+
+    const left = computeStrategy(input({ stops: [detected] }), race, [], 90 * MIN, 6);
+    expect(left.unrecordedStops.map((p) => p.id)).toEqual(['p']);
+    expect(left.active.remainingGal).toBeCloseTo(1);
+
+    // Once the crew says it was filled, the flag clears. The later fill cannot correct
+    // anything while the gallons at the first stop are unknown.
+    const later = { ...detected, id: 'q', pitIn: 160 * MIN, pitOut: 162 * MIN };
+    const full = { gallons: 8.8, filledToFull: true };
+    const unknown = computeStrategy(
+      input({ stops: [detected, { ...later, fuel: full }] }),
+      race,
+      [],
+      170 * MIN,
+      6,
+    );
+    expect(unknown.corrections).toHaveLength(0);
+    const known = computeStrategy(
+      input({
+        stops: [
+          { ...detected, fuel: full },
+          { ...later, fuel: full },
+        ],
+      }),
+      race,
+      [],
+      170 * MIN,
+      6,
+    );
+    expect(known.unrecordedStops).toHaveLength(0);
+    expect(known.corrections.find((c) => c.target === 'baselineRangeMinutes')?.fills).toBe(2);
+  });
+
   it('lets the crew override range and pit time', () => {
     const now = 40 * MIN;
     const plan = { plannedPitAt: 70 * MIN, rangeOverride: { minutes: 80, setAt: now } };

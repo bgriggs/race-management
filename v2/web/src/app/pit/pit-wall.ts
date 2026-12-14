@@ -8,6 +8,7 @@ import {
   FuelSourceConfig,
   FuelWindow,
   Instant,
+  PitStop,
   ProjectedStop,
   RangeSource,
 } from './models';
@@ -60,9 +61,12 @@ interface Row {
   pitBy: Bar | null;
   lastStop: string | null;
   corrections: { label: string; from: string; to: string; tip: string }[];
+  /** Stops the car has left with no fuel recorded, each with its place on the timeline. */
+  unrecorded: { stop: PitStop; at: string; left: number; tip: string }[];
 }
 
-type Panel = { carId: string; kind: 'adjust' | 'log' };
+/** `stop` is set when the log form is recording fuel for a stop that was detected earlier. */
+type Panel = { carId: string; kind: 'adjust' | 'log'; stop?: PitStop };
 
 @Component({
   selector: 'app-pit-wall',
@@ -197,6 +201,12 @@ export class PitWall {
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
         corrections: s.corrections.map((c) => this.correctionRow(c)),
+        unrecorded: s.unrecordedStops.map((stop) => ({
+          stop,
+          at: this.elapsed(stop.pitIn),
+          left: this.pct(stop.pitIn),
+          tip: `Pitted ${this.elapsed(stop.pitIn)} to ${this.elapsed(stop.pitOut ?? stop.pitIn)} (from ${stop.source}). Fuel not recorded.`,
+        })),
         lastStop: first ? this.stopLabel(s.projectedStops[s.projectedStops.length - 1]) : null,
       };
     });
@@ -309,17 +319,17 @@ export class PitWall {
     this.store.nowMinute.set(Number((event.target as HTMLInputElement).value));
   }
 
-  protected toggle(carId: string, kind: Panel['kind']): void {
+  protected toggle(carId: string, kind: Panel['kind'], stop?: PitStop): void {
     const open = this.panel();
-    if (open?.carId === carId && open.kind === kind) {
+    if (open?.carId === carId && open.kind === kind && open.stop?.id === stop?.id) {
       this.panel.set(null);
       return;
     }
     this.pitInMinutes = null;
     this.rangeMinutes = null;
-    this.fullTank(carId);
     this.logDriver = '';
-    this.panel.set({ carId, kind });
+    this.panel.set({ carId, kind, stop });
+    this.fullTank(carId);
   }
 
   protected isOpen(carId: string, kind: Panel['kind']): boolean {
@@ -344,7 +354,10 @@ export class PitWall {
 
   /** The default for a stop: the gallons a fill to full should take, marked as full. */
   protected fullTank(carId: string): void {
-    this.logGallons = this.store.strategies()[carId].gallonsToFull;
+    const stop = this.panel()?.stop;
+    this.logGallons = stop
+      ? this.store.gallonsToFullAt(stop)
+      : this.store.strategies()[carId].gallonsToFull;
     this.logFull = true;
   }
 
@@ -368,11 +381,10 @@ export class PitWall {
   protected saveStop(carId: string): void {
     const gallons = this.logGallons;
     if (gallons === null || !(gallons >= 0)) return;
-    this.store.logStop(
-      carId,
-      { gallons, filledToFull: gallons > 0 && this.logFull },
-      this.logDriver || null,
-    );
+    const fuel = { gallons, filledToFull: gallons > 0 && this.logFull };
+    const stop = this.panel()?.stop;
+    if (stop) this.store.recordFuel(stop.id, fuel);
+    else this.store.logStop(carId, fuel, this.logDriver || null);
     this.panel.set(null);
   }
 }

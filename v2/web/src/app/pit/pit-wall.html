@@ -68,7 +68,17 @@
     @let s = row.s;
     @let a = s.active;
 
-    <section class="info">
+    <section class="info" [class.flagged]="row.unrecorded.length > 0">
+      @for (u of row.unrecorded; track u.stop.id) {
+        <div class="alert" role="alert">
+          <span aria-hidden="true">⚠</span>
+          <span
+            ><b>Fuel not recorded</b> for the stop at {{ u.at }}. The numbers assume none went
+            in.</span
+          >
+          <button type="button" (click)="toggle(car.id, 'log', u.stop)">Record fuel</button>
+        </div>
+      }
       <div class="car-head">
         <span class="num">{{ car.number }}</span>
         <span class="who">
@@ -138,7 +148,7 @@
       </div>
 
       @if (isOpen(car.id, 'log')) {
-        <form class="panel" (ngSubmit)="saveStop(car.id)">
+        <form class="panel" [class.for-stop]="!!panel()?.stop" (ngSubmit)="saveStop(car.id)">
           <div class="field">
             <span class="k">Fuel</span>
             <label class="switch">
@@ -164,21 +174,27 @@
               </div>
             }
           </div>
-          <label class="field">
-            <span class="k">Driver</span>
-            <select name="driver" [(ngModel)]="logDriver">
-              <option value="">Same driver ({{ row.driver }})</option>
-              @for (id of car.driverIds; track id) {
-                @for (d of store.drivers; track d.id) {
-                  @if (d.id === id) {
-                    <option [value]="d.id">{{ d.name }}</option>
+          @if (!panel()?.stop) {
+            <label class="field">
+              <span class="k">Driver</span>
+              <select name="driver" [(ngModel)]="logDriver">
+                <option value="">Same driver ({{ row.driver }})</option>
+                @for (id of car.driverIds; track id) {
+                  @for (d of store.drivers; track d.id) {
+                    @if (d.id === id) {
+                      <option [value]="d.id">{{ d.name }}</option>
+                    }
                   }
                 }
-              }
-            </select>
-          </label>
+              </select>
+            </label>
+          }
           <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
-            Save stop at {{ elapsed(store.now()) }}
+            {{
+              panel()?.stop
+                ? 'Save fuel for the ' + elapsed(panel()!.stop!.pitIn) + ' stop'
+                : 'Save stop at ' + elapsed(store.now())
+            }}
           </button>
         </form>
       }
@@ -290,6 +306,9 @@
             >
               <span>{{ b.label }}</span>
             </div>
+          }
+          @for (u of row.unrecorded; track u.stop.id) {
+            <div class="unrec" [style.left.%]="u.left" [appTip]="u.tip">⚠ fuel?</div>
           }
           <div
             class="bar fuel-used"

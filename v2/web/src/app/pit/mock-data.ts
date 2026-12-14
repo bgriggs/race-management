@@ -10,6 +10,7 @@ import {
   CarInput,
   Driver,
   FlagPeriod,
+  FuelAdded,
   FuelTelemetry,
   Instant,
   PitStop,
@@ -169,26 +170,35 @@ const TRUE_DRIVERS: Driver[] = MOCK_DRIVERS.map((d) => ({
 
 type History = Pick<CarInput, 'car' | 'drivers' | 'stints' | 'stops'>;
 
-/** The fuel really on board at `t`, and what was really used since the last fuel stop. */
+/** The real fuel for stops the mock crew has not recorded, so the truth can still add it. */
+const HIDDEN_FUEL: Record<string, FuelAdded> = {};
+
+/**
+ * The fuel really on board at `t`, and what the fuel-used sensors have really seen go by
+ * since the last fuel stop the system knows about.
+ */
 function trueFuel(h: History, flags: FlagPeriod[], t: Instant): { used: number; level: number } {
   const cfg = h.car.fuel;
   const rate = (cfg.tankCapacityGal / cfg.baselineRangeMinutes) * TRUTH[h.car.id].burnFactor;
   const who = { stints: h.stints, drivers: TRUE_DRIVERS };
   const burned = (from: Instant, to: Instant) => rate * greenMinutes(from, to, flags, cfg, who);
   let level = cfg.tankCapacityGal;
+  let used = 0;
   let from = MOCK_RACE.startsAt;
-  const fuelStops = h.stops
-    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= t)
-    .sort((a, b) => a.pitIn - b.pitIn);
-  for (const stop of fuelStops) {
-    level = Math.max(0, level - burned(from, stop.pitIn));
-    level = stop.fuel.filledToFull
+  for (const stop of [...h.stops].sort((a, b) => a.pitIn - b.pitIn)) {
+    const fuel = stop.fuel ?? HIDDEN_FUEL[stop.id];
+    if (stop.pitIn > t || !fuel || fuel.gallons <= 0) continue;
+    const burn = burned(from, stop.pitIn);
+    level = Math.max(0, level - burn);
+    level = fuel.filledToFull
       ? cfg.tankCapacityGal
-      : Math.min(cfg.tankCapacityGal, level + stop.fuel.gallons);
+      : Math.min(cfg.tankCapacityGal, level + fuel.gallons);
+    // The counters only start again at a fuel stop the system has been told about.
+    used = stop.fuel === null ? used + burn : 0;
     from = stop.pitOut ?? stop.pitIn;
   }
-  const used = burned(from, t);
-  return { used, level: Math.max(0, level - used) };
+  const burn = burned(from, t);
+  return { used: used + burn, level: Math.max(0, level - burn) };
 }
 
 /** What the fuel-used sensors would have counted for `used` real gallons. */
@@ -227,6 +237,8 @@ interface ScriptedStop {
   pitOut: Instant;
   fill: 'full' | number;
   source: PitStop['source'];
+  /** False for a stop the geofence saw but the crew never entered fuel for. */
+  recorded?: boolean;
 }
 
 const SCRIPT: ScriptedStop[] = [
@@ -239,7 +251,16 @@ const SCRIPT: ScriptedStop[] = [
   // fuel, so that tank is shared between two drivers, and a jug at the end.
   { id: 'p5', carId: 'car-7', pitIn: at(112), pitOut: at(113.5), fill: 'full', source: 'geofence' },
   { id: 'p6', carId: 'car-7', pitIn: at(158), pitOut: at(160), fill: 0, source: 'geofence' },
-  { id: 'p7', carId: 'car-7', pitIn: at(228), pitOut: at(230), fill: 'full', source: 'geofence' },
+  // The crew filled it here but nobody logged the fuel, so the car is flagged.
+  {
+    id: 'p7',
+    carId: 'car-7',
+    pitIn: at(228),
+    pitOut: at(230),
+    fill: 'full',
+    source: 'geofence',
+    recorded: false,
+  },
   { id: 'p8', carId: 'car-7', pitIn: at(340), pitOut: at(342), fill: 'full', source: 'geofence' },
   { id: 'p9', carId: 'car-7', pitIn: at(445), pitOut: at(446), fill: 6, source: 'geofence' },
   // #119: a splash under the code 60 in the middle of Kim's stint.
@@ -268,12 +289,14 @@ function buildStops(): PitStop[] {
     const lostAt = TRUTH[s.carId].commsLostAt;
     const gallons =
       s.fill === 'full' ? Math.round((car.fuel.tankCapacityGal - fuel.level) * 10) / 10 : s.fill;
+    const added: FuelAdded = { gallons, filledToFull: s.fill === 'full' };
+    if (s.recorded === false) HIDDEN_FUEL[s.id] = added;
     stops.push({
       id: s.id,
       carId: s.carId,
       pitIn: s.pitIn,
       pitOut: s.pitOut,
-      fuel: { gallons, filledToFull: s.fill === 'full' },
+      fuel: s.recorded === false ? null : added,
       reportedUsedGal: lostAt !== null && s.pitIn > lostAt ? {} : sensorReadings(car, fuel.used),
       source: s.source,
     });

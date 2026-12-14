@@ -163,6 +163,31 @@ export class PitStore {
     this.patchPlan(carId, { plannedPitAt: null, rangeOverride: null });
   }
 
+  /** Records the fuel for a stop that timing or the geofence detected. */
+  recordFuel(stopId: string, fuel: FuelAdded): void {
+    this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel } : s)));
+  }
+
+  /** The gallons a fill to full should have taken at a past stop: the default for recording it. */
+  gallonsToFullAt(stop: PitStop): number {
+    const input = this.inputs().find((i) => i.car.id === stop.carId);
+    if (!input) return 0;
+    // Go back to what was known as the car came in.
+    const hasReadings = Object.keys(stop.reportedUsedGal).length > 0;
+    const telemetry = {
+      receivedAt: hasReadings ? stop.pitIn : null,
+      usedSinceFillGal: stop.reportedUsedGal,
+      levelGal: null,
+    };
+    return computeStrategy(
+      { ...input, telemetry, plan: NO_PLAN },
+      this.race,
+      this.flags(),
+      stop.pitIn,
+      this.jugSizeGal,
+    ).gallonsToFull;
+  }
+
   private patchPlan(carId: string, patch: Partial<CrewPlan>): void {
     this.plans.update((plans) => ({
       ...plans,

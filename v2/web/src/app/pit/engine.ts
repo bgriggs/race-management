@@ -105,7 +105,9 @@ export function fuelWindows(
   const cfg = input.car.fuel;
   const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
   const fuelStops = input.stops
-    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= now)
+    .flatMap((s) =>
+      s.fuel !== null && s.fuel.gallons > 0 && s.pitIn <= now ? [{ ...s, fuel: s.fuel }] : [],
+    )
     .sort((a, b) => a.pitIn - b.pitIn);
 
   const windows: FuelWindow[] = [
@@ -264,9 +266,7 @@ export function calibrate(
   const cfg = input.car.fuel;
   const sensors = ['flowMeter', 'ecu'] as const;
   type Raw = Record<(typeof sensors)[number], number | null>;
-  const stops = input.stops
-    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= now)
-    .sort((a, b) => a.pitIn - b.pitIn);
+  const stops = input.stops.filter((s) => s.pitIn <= now).sort((a, b) => a.pitIn - b.pitIn);
 
   // One span per pair of full tanks, starting with the full tank at the race start.
   const spans: {
@@ -283,7 +283,14 @@ export function calibrate(
   let green = 0;
   let raw: Raw = { flowMeter: 0, ecu: 0 };
   let drivers = new Set<string | null>();
+  // A stop with no fuel recorded leaves the gallons unknown until the next full tank.
+  let unknown = false;
   for (const stop of stops) {
+    if (stop.fuel === null) {
+      unknown = true;
+      continue;
+    }
+    if (stop.fuel.gallons <= 0) continue;
     green += greenMinutes(from, stop.pitIn, flags, cfg);
     measured += stop.fuel.gallons;
     for (const k of sensors) {
@@ -297,9 +304,10 @@ export function calibrate(
     }
     from = stop.pitOut ?? stop.pitIn;
     if (stop.fuel.filledToFull) {
-      if (green >= MIN_MINUTES_FOR_CORRECTION) {
+      if (!unknown && green >= MIN_MINUTES_FOR_CORRECTION) {
         spans.push({ closedAt: stop.pitIn, measured, green, raw, drivers });
       }
+      unknown = false;
       measured = 0;
       green = 0;
       raw = { flowMeter: 0, ecu: 0 };
@@ -486,6 +494,9 @@ export function computeStrategy(
     pitByReason,
     stretchTo: pitBy === null ? null : active.emptyAt.expected,
     warning,
+    unrecordedStops: input.stops.filter(
+      (p) => p.fuel === null && p.pitOut !== null && p.pitOut <= now,
+    ),
     corrections,
     gallonsToFull,
     projectedStops,
