@@ -15,6 +15,7 @@ import {
 } from './mock-data';
 import {
   Car,
+  CarFuelConfig,
   CarInput,
   CarStrategy,
   CrewPlan,
@@ -281,6 +282,49 @@ export class PitStore {
       ...plans,
       [carId]: { ...(plans[carId] ?? NO_PLAN), ...patch },
     }));
+  }
+
+  /**
+   * Changes a car's fuel settings. They live on the car and are reused every race. A
+   * full-tank range typed here wins until the next fill to full.
+   */
+  patchFuel(carId: string, patch: Partial<CarFuelConfig>): void {
+    const stamp = patch.baselineRangeMinutes === undefined ? {} : { baselineSetAt: this.now() };
+    this.cars.update((cars) =>
+      cars.map((c) => (c.id === carId ? { ...c, fuel: { ...c.fuel, ...patch, ...stamp } } : c)),
+    );
+  }
+
+  /** Cars whose corrected values from this race have been saved as their starting values. */
+  readonly savedToCar = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * After the race: keeps what the fills taught as the car's starting values, so the next
+   * race begins from what the car actually did.
+   */
+  saveCorrectionsToCar(carId: string): void {
+    const corrections = this.strategies()[carId]?.corrections ?? [];
+    const value = (target: string) => corrections.find((c) => c.target === target)?.inUse;
+    this.cars.update((cars) =>
+      cars.map((c) =>
+        c.id !== carId
+          ? c
+          : {
+              ...c,
+              fuel: {
+                ...c.fuel,
+                baselineRangeMinutes: value('baselineRangeMinutes') ?? c.fuel.baselineRangeMinutes,
+                baselineSetAt: undefined,
+                sources: c.fuel.sources.map((s) => ({
+                  ...s,
+                  adjustmentFactor: value(s.kind) ?? s.adjustmentFactor,
+                  factorSetAt: undefined,
+                })),
+              },
+            },
+      ),
+    );
+    this.savedToCar.update((saved) => new Set([...saved, carId]));
   }
 
   private patchSources(

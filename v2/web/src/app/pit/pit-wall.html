@@ -161,6 +161,22 @@
         <p class="warning">⚠ {{ s.warning }}</p>
       }
 
+      @if (canSaveToCar(s)) {
+        <div class="keep">
+          @if (store.savedToCar().has(car.id)) {
+            <span>✔ Saved. Car {{ car.number }} starts the next race from these values.</span>
+          } @else {
+            <span
+              >Race over. Keep the corrected range and sensor factors as car {{ car.number }}'s
+              starting values?</span
+            >
+            <button type="button" class="primary" (click)="store.saveCorrectionsToCar(car.id)">
+              Save to car
+            </button>
+          }
+        </div>
+      }
+
       <div class="actions">
         <button type="button" [class.on]="isOpen(car.id, 'log')" (click)="toggle(car.id, 'log')">
           Log stop
@@ -303,6 +319,68 @@
                 }
               </div>
             }
+          </div>
+          <div class="field col settings">
+            <span class="k">Car fuel settings, kept on the car for every race</span>
+            <label
+              ><span>Tank</span>
+              <input
+                type="number"
+                min="1"
+                step="0.5"
+                [value]="car.fuel.tankCapacityGal"
+                (change)="setFuel(car.id, 'tankCapacityGal', $event)"
+              />
+              gal</label
+            >
+            <label
+              ><span>Full tank range</span>
+              <input
+                type="number"
+                min="1"
+                [value]="rangeInUse(s, car)"
+                (change)="setFuel(car.id, 'baselineRangeMinutes', $event)"
+              />
+              min</label
+            >
+            <label
+              ><span>Reserve</span>
+              <input
+                type="number"
+                min="0"
+                [value]="car.fuel.reserveMinutes"
+                (change)="setFuel(car.id, 'reserveMinutes', $event)"
+              />
+              min</label
+            >
+            <label
+              ><span>Yellow range</span> ×
+              <input
+                type="number"
+                min="1"
+                step="0.05"
+                [value]="car.fuel.cautionRangeFactor.yellow"
+                (change)="setCautionFactor(car, 'yellow', $event)"
+            /></label>
+            <label
+              ><span>Code 35/60 range</span> ×
+              <input
+                type="number"
+                min="1"
+                step="0.05"
+                [value]="car.fuel.cautionRangeFactor.code"
+                (change)="setCautionFactor(car, 'code', $event)"
+            /></label>
+            <label
+              ><span>Assume driver change after</span>
+              <input
+                type="number"
+                min="1"
+                [value]="car.fuel.assumeDriverChangeAfterSeconds ?? ''"
+                (change)="setAssumeChange(car.id, $event)"
+              />
+              s in the box</label
+            >
           </div>
         </div>
       }

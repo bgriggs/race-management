@@ -377,6 +377,49 @@ export class PitWall {
     this.store.setAdjustment(carId, index, Number((event.target as HTMLInputElement).value));
   }
 
+  /** One of the car's fuel settings, typed under Adjust. Blank or nonsense is ignored. */
+  protected setFuel(
+    carId: string,
+    key: 'tankCapacityGal' | 'baselineRangeMinutes' | 'reserveMinutes',
+    event: Event,
+  ): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (value > 0 || (key === 'reserveMinutes' && value === 0)) {
+      this.store.patchFuel(carId, { [key]: value });
+    }
+  }
+
+  protected setCautionFactor(car: CarInput['car'], flag: 'yellow' | 'code', event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (value >= 1) {
+      this.store.patchFuel(car.id, {
+        cautionRangeFactor: { ...car.fuel.cautionRangeFactor, [flag]: value },
+      });
+    }
+  }
+
+  /** Blank means never assume a driver change from the time in the box. */
+  protected setAssumeChange(carId: string, event: Event): void {
+    const text = (event.target as HTMLInputElement).value.trim();
+    const value = Number(text);
+    if (text === '') this.store.patchFuel(carId, { assumeDriverChangeAfterSeconds: null });
+    else if (value > 0) this.store.patchFuel(carId, { assumeDriverChangeAfterSeconds: value });
+  }
+
+  /** The full-tank range the estimates are using, which a fill may have corrected. */
+  protected rangeInUse(s: CarStrategy, car: CarInput['car']): string {
+    const corrected = s.corrections.find((c) => c.target === 'baselineRangeMinutes')?.inUse;
+    return (corrected ?? car.fuel.baselineRangeMinutes).toFixed(0);
+  }
+
+  /** After the flag: whether this car learned something worth keeping for next race. */
+  protected canSaveToCar(s: CarStrategy): boolean {
+    return (
+      this.store.now() >= this.store.raceEnd &&
+      s.corrections.some((c) => c.target !== 'driverFuelFactor')
+    );
+  }
+
   /** The default for a stop: the gallons a fill to full should take, marked as full. */
   protected fullTank(carId: string): void {
     const stop = this.panel()?.stop;
