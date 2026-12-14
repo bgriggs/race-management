@@ -6,7 +6,8 @@ mod common;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use race_server::state::AppState;
+use race_server::auth::AuthUser;
+use race_server::state::{AppState, Auth};
 use race_server::{app, teams};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -17,7 +18,7 @@ fn router(db: PgPool) -> Router {
     app(
         AppState {
             db,
-            verifier: common::verifier(),
+            auth: Auth::Keycloak(common::verifier()),
         },
         &[],
     )
@@ -259,4 +260,57 @@ async fn bad_input_returns_json_error(db: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrator = "race_server::MIGRATOR")]
+async fn disabled_auth_acts_as_local_user(db: PgPool) {
+    teams::bootstrap(&db, "Red Mist", "boss@team.com")
+        .await
+        .unwrap();
+    let r = app(
+        AppState {
+            db,
+            auth: Auth::Disabled(AuthUser::local("boss@team.com")),
+        },
+        &[],
+    );
+    // No Authorization header at all.
+    let (status, body) = call(&r, "GET", "/v1/me", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["teams"][0]["name"], "Red Mist");
+}
+
+#[sqlx::test(migrator = "race_server::MIGRATOR")]
+async fn switching_auth_modes_keeps_membership(db: PgPool) {
+    teams::bootstrap(&db, "Red Mist", "boss@team.com")
+        .await
+        .unwrap();
+    let local = app(
+        AppState {
+            db: db.clone(),
+            auth: Auth::Disabled(AuthUser::local("boss@team.com")),
+        },
+        &[],
+    );
+    let keycloak = router(db.clone());
+
+    // Local mode first: must not bind the invitation to the fake subject.
+    let (_, body) = call(&local, "GET", "/v1/me", None, None).await;
+    assert_eq!(body["teams"].as_array().unwrap().len(), 1);
+    let bound: Option<String> = sqlx::query_scalar("SELECT subject FROM team_members")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(bound, None);
+
+    // Then Keycloak: the real account claims it.
+    let (_, body) = call(&keycloak, "GET", "/v1/me", Some("boss@team.com"), None).await;
+    assert_eq!(body["teams"].as_array().unwrap().len(), 1);
+
+    // And back to local mode after the row is bound: still visible by email.
+    let (_, body) = call(&local, "GET", "/v1/me", None, None).await;
+    assert_eq!(body["teams"].as_array().unwrap().len(), 1);
+    let team = team_id(&db).await;
+    let (status, _) = call(&local, "GET", &format!("/v1/teams/{team}/cars"), None, None).await;
+    assert_eq!(status, StatusCode::OK);
 }

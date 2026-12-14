@@ -18,7 +18,7 @@ side by side until cutover.
 - **One service, one instance.** Live state, evaluator state and fan-out to cars and browsers are held in memory. No Redis. Internal boundaries stay clean so a bus could be added later if one box stops being enough.
 - **Storage.** Postgres for relational config. Telemetry history will go to DuckLake (Parquet on DigitalOcean Spaces, catalog in Postgres), written in batches. Not wired up yet.
 - **Cars.** QUIC (quinn) over cellular, with a compact codec shared with a future car-to-pits LoRa link. The car side is out of scope for now.
-- **Auth.** Keycloak. The browser uses authorization code with PKCE. The server validates RS256 access tokens against the realm's JWKS (issuer, expiry, `typ = Bearer`, and the issuing client or audience). Team membership is stored in Postgres: a member is invited by email, and on first sign-in with that verified email the row is bound to their Keycloak user id. Every team-owned route checks membership.
+- **Auth.** Sign-in is currently **off** (`AUTH_DISABLED=true` on the server, `"keycloak": null` in the web config): every request acts as the bootstrap admin. Keycloak support stays in place for when it is turned back on. Keycloak. The browser uses authorization code with PKCE. The server validates RS256 access tokens against the realm's JWKS (issuer, expiry, `typ = Bearer`, and the issuing client or audience). Team membership is stored in Postgres: a member is invited by email, and on first sign-in with that verified email the row is bound to their Keycloak user id. Every team-owned route checks membership.
 
 ## Running locally
 
@@ -38,9 +38,11 @@ npm install
 npx ng serve                         # http://localhost:4200
 ```
 
-On an empty database the server creates `BOOTSTRAP_TEAM_NAME` with `BOOTSTRAP_ADMIN_EMAIL` as its admin. Sign in with that Keycloak account to see the team.
+On an empty database the server creates `BOOTSTRAP_TEAM_NAME` with `BOOTSTRAP_ADMIN_EMAIL` as its admin. With sign-in off, every request acts as that admin.
 
-The web app reads `public/config.json` at startup. Put local overrides in `public/config.local.json` (git-ignored). The Keycloak client must allow `http://localhost:4200/*` as a redirect URI and web origin.
+The web app reads `public/config.json` at startup. Put local overrides in `public/config.local.json` (git-ignored).
+
+To turn Keycloak back on: set `AUTH_DISABLED=false` plus the `KEYCLOAK_*` variables on the server, and set `keycloak` in the web config to `{ "url": "...", "realm": "...", "clientId": "..." }`. The Keycloak client must allow `http://localhost:4200/*` as a redirect URI and web origin.
 
 ## Tests
 
@@ -58,7 +60,7 @@ npx ng test --watch=false
 
 ## API
 
-All routes except `/health` require `Authorization: Bearer <Keycloak access token>`.
+With Keycloak on, all routes except `/health` require `Authorization: Bearer <Keycloak access token>`.
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -72,8 +74,9 @@ All routes except `/health` require `Authorization: Bearer <Keycloak access toke
 | Variable | Required | Default |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | |
-| `KEYCLOAK_URL` | yes | |
-| `KEYCLOAK_REALM` | yes | |
+| `AUTH_DISABLED` | no | `false`. `true` turns sign-in off; needs a loopback `BIND_ADDR` and the `BOOTSTRAP_*` variables |
+| `KEYCLOAK_URL` | unless auth disabled | |
+| `KEYCLOAK_REALM` | unless auth disabled | |
 | `KEYCLOAK_ALLOWED_CLIENTS` | one of these two | comma separated client ids (`azp`) whose tokens are accepted |
 | `KEYCLOAK_AUDIENCE` | one of these two | required `aud`, needs an audience mapper in Keycloak |
 | `BIND_ADDR` | no | `0.0.0.0:8090` |

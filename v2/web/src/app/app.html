@@ -15,7 +15,9 @@
     <span class="team">{{ team.name }}</span>
   }
   <span class="user">{{ session.me()?.displayName }}</span>
-  <button type="button" (click)="session.logout()">Sign out</button>
+  @if (session.canSignOut) {
+    <button type="button" (click)="session.logout()">Sign out</button>
+  }
 </header>
 
 <main>

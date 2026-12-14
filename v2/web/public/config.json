@@ -1,9 +1,5 @@
 {
-  "keycloak": {
-    "url": "https://auth.redmist.racing",
-    "realm": "race-management",
-    "clientId": "race-management-ui"
-  },
+  "keycloak": null,
   "api": {
     "baseUrl": "http://localhost:8090"
   }

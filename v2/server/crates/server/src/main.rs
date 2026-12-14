@@ -1,7 +1,7 @@
 use anyhow::Context;
-use race_server::auth::TokenVerifier;
-use race_server::config::Config;
-use race_server::state::AppState;
+use race_server::auth::{AuthUser, TokenVerifier};
+use race_server::config::{AuthConfig, Config};
+use race_server::state::{AppState, Auth};
 use race_server::{MIGRATOR, app, teams};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
@@ -10,7 +10,11 @@ use tracing_subscriber::EnvFilter;
 async fn main() -> anyhow::Result<()> {
     // A .env file is only read in debug builds, for local development.
     #[cfg(debug_assertions)]
-    let _ = dotenvy::dotenv();
+    if let Err(err) = dotenvy::dotenv()
+        && !err.not_found()
+    {
+        anyhow::bail!("could not read .env: {err}");
+    }
 
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -32,13 +36,25 @@ async fn main() -> anyhow::Result<()> {
         teams::bootstrap(&db, &b.team_name, &b.admin_email).await?;
     }
 
-    let verifier = TokenVerifier::for_keycloak(&config.keycloak);
-    // A failure here is not fatal: keys are fetched again on the first request.
-    if let Err(err) = verifier.refresh().await {
-        tracing::warn!(error = %err, "could not load Keycloak keys at startup");
-    }
+    let auth = match &config.auth {
+        AuthConfig::Keycloak(keycloak) => {
+            let verifier = TokenVerifier::for_keycloak(keycloak);
+            // A failure here is not fatal: keys are fetched again on the first request.
+            if let Err(err) = verifier.refresh().await {
+                tracing::warn!(error = %err, "could not load Keycloak keys at startup");
+            }
+            Auth::Keycloak(verifier)
+        }
+        AuthConfig::Disabled { user_email } => {
+            tracing::warn!(
+                user_email,
+                "AUTH_DISABLED=true: no sign-in, every request acts as this user"
+            );
+            Auth::Disabled(AuthUser::local(user_email))
+        }
+    };
 
-    let router = app(AppState { db, verifier }, &config.cors_origins);
+    let router = app(AppState { db, auth }, &config.cors_origins);
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "listening");
     axum::serve(listener, router)

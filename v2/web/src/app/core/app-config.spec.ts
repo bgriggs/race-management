@@ -12,6 +12,12 @@ describe('normalizeConfig', () => {
     expect(normalizeConfig(config('https://api.x/')).api.baseUrl).toBe('https://api.x');
   });
 
+  it('requires keycloak to be set or explicitly null', () => {
+    const missing = { api: { baseUrl: 'https://api.x' } } as AppConfig;
+    expect(() => normalizeConfig(missing)).toThrow();
+    expect(normalizeConfig({ ...missing, keycloak: null }).keycloak).toBeNull();
+  });
+
   it('rejects empty and relative base URLs', () => {
     expect(() => normalizeConfig(config(''))).toThrow();
     expect(() => normalizeConfig(config('/api'))).toThrow();

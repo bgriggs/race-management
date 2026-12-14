@@ -23,6 +23,9 @@ pub struct TeamMembership {
 /// Binds any pending invitations for the caller's verified email to their Keycloak subject.
 /// Runs on every membership lookup; after the first sign-in it matches nothing.
 async fn claim_invites(db: &PgPool, user: &AuthUser) -> ApiResult<()> {
+    if user.local {
+        return Ok(());
+    }
     let Some(email) = &user.email else {
         return Ok(());
     };
@@ -40,6 +43,18 @@ async fn claim_invites(db: &PgPool, user: &AuthUser) -> ApiResult<()> {
 
 /// Teams the caller belongs to.
 pub async fn teams_for(db: &PgPool, user: &AuthUser) -> ApiResult<Vec<TeamMembership>> {
+    if user.local {
+        let rows = sqlx::query_as::<_, TeamMembership>(
+            "SELECT t.id, t.name, m.role
+             FROM team_members m JOIN teams t ON t.id = m.team_id
+             WHERE m.email = $1
+             ORDER BY t.name",
+        )
+        .bind(user.email.as_deref().unwrap_or_default())
+        .fetch_all(db)
+        .await?;
+        return Ok(rows);
+    }
     claim_invites(db, user).await?;
     let rows = sqlx::query_as::<_, TeamMembership>(
         "SELECT t.id, t.name, m.role
@@ -55,6 +70,16 @@ pub async fn teams_for(db: &PgPool, user: &AuthUser) -> ApiResult<Vec<TeamMember
 
 /// Returns the caller's role in `team_id`, or `Forbidden` when they are not a member.
 pub async fn require_member(db: &PgPool, user: &AuthUser, team_id: Uuid) -> ApiResult<Role> {
+    if user.local {
+        return sqlx::query_scalar::<_, Role>(
+            "SELECT role FROM team_members WHERE team_id = $1 AND email = $2",
+        )
+        .bind(team_id)
+        .bind(user.email.as_deref().unwrap_or_default())
+        .fetch_optional(db)
+        .await?
+        .ok_or(ApiError::Forbidden);
+    }
     let role = sqlx::query_scalar::<_, Role>(
         "SELECT role FROM team_members WHERE team_id = $1 AND subject = $2",
     )

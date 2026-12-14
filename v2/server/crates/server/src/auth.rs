@@ -19,7 +19,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::config::KeycloakConfig;
 use crate::error::ApiError;
-use crate::state::AppState;
+use crate::state::{AppState, Auth};
 
 /// Minimum time between JWKS fetches triggered by unknown key ids, so a flood of bad tokens
 /// cannot turn into a flood of requests to Keycloak.
@@ -53,6 +53,21 @@ pub struct AuthUser {
     /// Lower-cased email, present only when Keycloak marks it verified.
     pub email: Option<String>,
     pub display_name: String,
+    /// True for the fixed user of `AUTH_DISABLED` mode. Membership is then matched by email
+    /// and never bound to a subject, so switching modes on the same database is harmless.
+    pub local: bool,
+}
+
+impl AuthUser {
+    /// The fixed user every request acts as when sign-in is disabled.
+    pub fn local(email: &str) -> Self {
+        Self {
+            subject: "local-dev-user".to_owned(),
+            email: Some(email.trim().to_lowercase()),
+            display_name: "Local user".to_owned(),
+            local: true,
+        }
+    }
 }
 
 impl From<Claims> for AuthUser {
@@ -75,6 +90,7 @@ impl From<Claims> for AuthUser {
             subject: c.sub,
             email,
             display_name,
+            local: false,
         }
     }
 }
@@ -86,6 +102,10 @@ impl FromRequestParts<AppState> for AuthUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        let verifier = match &state.auth {
+            Auth::Keycloak(verifier) => verifier,
+            Auth::Disabled(user) => return Ok(user.clone()),
+        };
         let header = parts
             .headers
             .get(AUTHORIZATION)
@@ -96,7 +116,7 @@ impl FromRequestParts<AppState> for AuthUser {
             .or_else(|| header.strip_prefix("bearer "))
             .ok_or(ApiError::Unauthorized)?;
 
-        match state.verifier.verify(token).await {
+        match verifier.verify(token).await {
             Ok(claims) => Ok(claims.into()),
             Err(err) => {
                 tracing::debug!(error = %err, "rejected bearer token");

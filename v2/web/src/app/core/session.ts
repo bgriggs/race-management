@@ -10,7 +10,8 @@ const TEAM_KEY = 'race.selectedTeamId';
 /** The signed-in user and the team they are working in. */
 @Injectable({ providedIn: 'root' })
 export class Session {
-  private readonly keycloak = inject(Keycloak);
+  /** Absent when sign-in is disabled. */
+  private readonly keycloak = inject(Keycloak, { optional: true });
   private readonly api = inject(Api);
 
   /** `undefined` while loading, `null` when the call failed. */
@@ -34,7 +35,9 @@ export class Session {
     this.selectedId.set(id);
   }
 
+  readonly canSignOut = this.keycloak !== null;
+
   logout(): Promise<void> {
-    return this.keycloak.logout({ redirectUri: window.location.origin });
+    return this.keycloak?.logout({ redirectUri: window.location.origin }) ?? Promise.resolve();
   }
 }

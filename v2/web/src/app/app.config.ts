@@ -17,6 +17,17 @@ import { APP_CONFIG, AppConfig } from './core/app-config';
 import { reloginOn401Interceptor } from './core/relogin.interceptor';
 
 export function buildAppConfig(config: AppConfig): ApplicationConfig {
+  const common = [
+    { provide: APP_CONFIG, useValue: config },
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes, withComponentInputBinding()),
+  ];
+
+  if (!config.keycloak) {
+    // Sign-in disabled: plain HTTP, no tokens.
+    return { providers: [...common, provideHttpClient()] };
+  }
+
   // Attach the bearer token only to calls to our own API.
   const apiCondition = createInterceptorCondition<IncludeBearerTokenCondition>({
     urlPattern: new RegExp(`^${escapeRegex(config.api.baseUrl)}(/.*)?$`, 'i'),
@@ -24,10 +35,10 @@ export function buildAppConfig(config: AppConfig): ApplicationConfig {
 
   return {
     providers: [
-      { provide: APP_CONFIG, useValue: config },
-      provideBrowserGlobalErrorListeners(),
-      provideRouter(routes, withComponentInputBinding()),
-      provideHttpClient(withInterceptors([includeBearerTokenInterceptor, reloginOn401Interceptor(config.api.baseUrl)])),
+      ...common,
+      provideHttpClient(
+        withInterceptors([includeBearerTokenInterceptor, reloginOn401Interceptor(config.api.baseUrl)]),
+      ),
       provideKeycloak({
         config: config.keycloak,
         initOptions: {
