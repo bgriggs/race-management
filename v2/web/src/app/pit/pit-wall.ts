@@ -66,6 +66,8 @@ interface Row {
   pitBy: Bar | null;
   lastStop: string | null;
   corrections: { label: string; from: string; to: string; tip: string }[];
+  /** The stop the car is in right now, with how long it has been in the box. */
+  inPits: { stop: PitStop; timer: string } | null;
   /** Stops the car has left with no fuel recorded, each with its place on the timeline. */
   unrecorded: {
     stop: PitStop;
@@ -185,6 +187,7 @@ export class PitWall {
           stop,
         }));
 
+      const pitting = input.stops.find((st) => st.pitOut === null);
       const first = s.projectedStops[0];
       const opens = s.caution.windowOpensAt;
       const cautionFrom = opens === null ? null : Math.max(opens, now);
@@ -233,6 +236,7 @@ export class PitWall {
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
         corrections: s.corrections.map((c) => this.correctionRow(c)),
+        inPits: pitting ? { stop: pitting, timer: this.timer(now - pitting.pitIn) } : null,
         unrecorded: s.unrecordedStops.map((stop) => {
           const started = input.stints.find((st) => st.start === stop.pitIn);
           const before = input.stints.find(
@@ -268,6 +272,12 @@ export class PitWall {
   protected elapsed(t: Instant): string {
     const m = Math.max(0, Math.round((t - this.store.race.startsAt) / MIN));
     return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  }
+
+  /** A running time in the box, as minutes:seconds. */
+  private timer(ms: number): string {
+    const sec = Math.max(0, Math.round(ms / 1000));
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   }
 
   protected clock(t: Instant): string {

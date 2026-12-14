@@ -111,6 +111,9 @@
             <small>stint {{ mins(row.stintMinutes) }}</small>
           }
         </span>
+        @if (row.inPits; as p) {
+          <span class="tag pits" role="status">In pits {{ p.timer }}</span>
+        }
       </div>
 
       <div class="range">
@@ -178,7 +181,7 @@
       }
 
       <div class="actions">
-        <button type="button" (click)="open(car.id, 'log')">Log stop</button>
+        <button type="button" (click)="open(car.id, 'log', row.inPits?.stop)">Log stop</button>
         <button type="button" (click)="open(car.id, 'adjust')">Adjust</button>
       </div>
     </section>

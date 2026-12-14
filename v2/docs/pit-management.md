@@ -52,3 +52,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - Data entry happens in modal dialogs over the board, not inline in the car's row. That covers logging, recording and editing a stop, and Adjust.
 - A fuel jug is always 6 gallons, for every car. It is a fixed value, not a setting.
 - The team runs one or two cars in a race. The board keeps full-height rows, one per car, with no compact or summary layout.
+- When race data shows a car in the pits, its row shows "In pits" with a running timer. No dialog opens by itself. Log stop opens that stop while the car is in the box, so the fuel can be typed during the stop. The "Fuel not recorded" banner appears only once the car has left without it.

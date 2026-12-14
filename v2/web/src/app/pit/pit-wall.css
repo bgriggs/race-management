@@ -746,3 +746,13 @@ button.unrec {
   border-color: #5a5a5a;
   color: var(--ink-2);
 }
+
+.tag.pits {
+  margin-left: auto;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--ink);
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
