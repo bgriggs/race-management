@@ -263,8 +263,7 @@ export class PitWall {
     }
     this.pitInMinutes = null;
     this.rangeMinutes = null;
-    this.logGallons = null;
-    this.logFull = false;
+    this.fullTank(carId);
     this.logDriver = '';
     this.panel.set({ carId, kind });
   }
@@ -289,9 +288,16 @@ export class PitWall {
     this.store.setAdjustment(carId, index, Number((event.target as HTMLInputElement).value));
   }
 
-  /** Adds whole jugs to the gallons entered so far. */
-  protected addJug(): void {
-    this.logGallons = (this.logGallons ?? 0) + this.store.jugSizeGal;
+  /** The default for a stop: the gallons a fill to full should take, marked as full. */
+  protected fullTank(carId: string): void {
+    this.logGallons = this.store.strategies()[carId].gallonsToFull;
+    this.logFull = true;
+  }
+
+  /** A splash of whole jugs, which does not fill the tank. */
+  protected jugs(n: number): void {
+    this.logGallons = n * this.store.jugSizeGal;
+    this.logFull = false;
   }
 
   protected noFuel(): void {

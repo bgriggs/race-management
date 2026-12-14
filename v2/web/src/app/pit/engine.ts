@@ -333,6 +333,10 @@ export function computeStrategy(
     }
   }
 
+  // Manual range has no gallons behind it, so take the best estimate that does.
+  const onBoard = estimates.find((e) => e.available && e.remainingGal !== null)?.remainingGal ?? 0;
+  const gallonsToFull = Math.round(Math.max(0, cfg.tankCapacityGal - onBoard) * 10) / 10;
+
   const stopCount = projectedStops.length;
   const minutesShortOfSavingAStop =
     stopCount === 0
@@ -348,6 +352,7 @@ export function computeStrategy(
     pitBy,
     pitByReason,
     warning,
+    gallonsToFull,
     projectedStops,
     minutesShortOfSavingAStop,
     caution: cautionAdvice(stopCount, fullRange, raceEnd, now),

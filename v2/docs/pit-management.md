@@ -36,4 +36,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - Flags extend range: red adds the stopped time; yellow and code 35/60 use a factor such as +50% range for that period.
 
 **Decisions so far**
-- At a fuel stop the crew records the number of gallons that went in the car. The stop also carries a "filled to full" flag (still to be confirmed): a fill to full pins the fuel on board to the tank capacity and gives the measured fuel used since the last known level.
+- At a fuel stop the crew records the number of gallons that went in the car. The entry defaults to a full tank: the gallons a fill should take, marked as filled to full, and the crew corrects the number or marks a splash. A fill to full pins the fuel on board to the tank capacity and gives the measured fuel used since the last known level.

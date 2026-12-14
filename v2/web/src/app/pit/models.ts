@@ -243,6 +243,8 @@ export interface CarStrategy {
   pitByReason: 'planned' | 'fuel';
   /** Set when the crew's planned pit time is later than the fuel is likely to last. */
   warning: string | null;
+  /** Gallons a fill to full would take right now. The default amount when logging a stop. */
+  gallonsToFull: number;
   projectedStops: ProjectedStop[];
   /**
    * How many more minutes of range would let the car drop one of the projected stops.
