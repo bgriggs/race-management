@@ -73,8 +73,8 @@
         <div class="alert" role="alert">
           <span aria-hidden="true">⚠</span>
           <span
-            ><b>Fuel not recorded</b> for the stop at {{ u.at }}. The numbers assume none went
-            in.</span
+            ><b>Fuel not recorded</b> for the stop at {{ u.at }}. The numbers assume a full tank
+            went in.</span
           >
           <button type="button" (click)="toggle(car.id, 'log', u.stop)">Record fuel</button>
         </div>
@@ -92,6 +92,9 @@
       <div class="range">
         <span class="big">{{ round(a.minutes.expected) }}</span>
         <span class="unit">min range</span>
+        @if (s.fuelAssumed) {
+          <span class="tag assumed">assumed full</span>
+        }
         <span class="spread">{{ round(a.minutes.min) }} to {{ round(a.minutes.max) }}</span>
         @if (a.laps; as laps) {
           <span class="laps"

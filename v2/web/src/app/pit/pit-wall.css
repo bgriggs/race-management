@@ -621,3 +621,9 @@ select {
   order: -1;
   margin: 0 0 0.6rem;
 }
+.tag.assumed {
+  margin-left: 0;
+  border: 1px solid var(--warning);
+  background: none;
+  color: var(--ink);
+}

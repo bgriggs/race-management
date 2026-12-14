@@ -258,6 +258,7 @@ export class PitWall {
 
   private fillLabel(w: FuelWindow): string {
     if (w.fill === null) return 'Start, full';
+    if (w.assumed) return 'Assumed full';
     return `+${this.gal(w.fill.gallons)} gal${w.fill.filledToFull ? ', full' : ''}`;
   }
 

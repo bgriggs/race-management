@@ -186,15 +186,19 @@ function trueFuel(h: History, flags: FlagPeriod[], t: Instant): { used: number; 
   let used = 0;
   let from = MOCK_RACE.startsAt;
   for (const stop of [...h.stops].sort((a, b) => a.pitIn - b.pitIn)) {
-    const fuel = stop.fuel ?? HIDDEN_FUEL[stop.id];
-    if (stop.pitIn > t || !fuel || fuel.gallons <= 0) continue;
+    if (stop.pitIn > t) continue;
     const burn = burned(from, stop.pitIn);
     level = Math.max(0, level - burn);
-    level = fuel.filledToFull
-      ? cfg.tankCapacityGal
-      : Math.min(cfg.tankCapacityGal, level + fuel.gallons);
-    // The counters only start again at a fuel stop the system has been told about.
-    used = stop.fuel === null ? used + burn : 0;
+    used += burn;
+    const fuel = stop.fuel ?? HIDDEN_FUEL[stop.id];
+    if (fuel && fuel.gallons > 0) {
+      level = fuel.filledToFull
+        ? cfg.tankCapacityGal
+        : Math.min(cfg.tankCapacityGal, level + fuel.gallons);
+    }
+    // The counters start again at every stop the system takes as a fuel stop, which
+    // includes one with no fuel recorded.
+    if (stop.fuel === null || stop.fuel.gallons > 0) used = 0;
     from = stop.pitOut ?? stop.pitIn;
   }
   const burn = burned(from, t);

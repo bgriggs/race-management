@@ -173,7 +173,7 @@ describe('computeStrategy', () => {
     expect(s.active.remainingGal).toBeCloseTo(8.9);
   });
 
-  it('flags a stop the car has left with no fuel recorded, and assumes none went in', () => {
+  it('flags a stop the car has left with no fuel recorded, and assumes a full tank went in', () => {
     const detected = {
       id: 'p',
       carId: 'c',
@@ -185,10 +185,14 @@ describe('computeStrategy', () => {
     };
     const inBox = computeStrategy(input({ stops: [detected] }), race, [], 81 * MIN, 6);
     expect(inBox.unrecordedStops).toHaveLength(0);
+    expect(inBox.fuelAssumed).toBe(false);
+    expect(inBox.active.remainingGal).toBeCloseTo(1.9);
 
     const left = computeStrategy(input({ stops: [detected] }), race, [], 90 * MIN, 6);
     expect(left.unrecordedStops.map((p) => p.id)).toEqual(['p']);
-    expect(left.active.remainingGal).toBeCloseTo(1);
+    // A full tank from the time it left, then 8 minutes of running.
+    expect(left.fuelAssumed).toBe(true);
+    expect(left.active.remainingGal).toBeCloseTo(9.2);
 
     // Once the crew says it was filled, the flag clears. The later fill cannot correct
     // anything while the gallons at the first stop are unknown.
@@ -202,6 +206,7 @@ describe('computeStrategy', () => {
       6,
     );
     expect(unknown.corrections).toHaveLength(0);
+    expect(unknown.fuelAssumed).toBe(false);
     const known = computeStrategy(
       input({
         stops: [

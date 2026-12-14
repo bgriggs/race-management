@@ -138,7 +138,7 @@ export interface PitStop {
   pitOut: Instant | null;
   /**
    * Null when timing or the geofence saw the stop but the crew has not said what fuel went
-   * in. Until they do, the estimates assume none did, and the car is flagged.
+   * in. Until they do, the estimates assume a full tank did, and the car is flagged.
    */
   fuel: FuelAdded | null;
   /**
@@ -248,6 +248,8 @@ export interface FuelWindow {
   startFuelGal: number;
   /** The fuel stop that opened this window. Null for the race start, on a full tank. */
   fill: FuelAdded | null;
+  /** True when that stop had no fuel recorded and a fill to full was assumed. */
+  assumed: boolean;
   /** For a finished window: what the time model says the car used in it. */
   modelUsedGal: number | null;
   /** For a window that ended with a fill to full: what the car really used in it. */
@@ -306,9 +308,11 @@ export interface CarStrategy {
   warning: string | null;
   /**
    * Stops the car has left with no fuel recorded. The one thing that flags a car for
-   * attention: every estimate after such a stop assumes no fuel went in.
+   * attention: the estimates after such a stop assume it left with a full tank.
    */
   unrecordedStops: PitStop[];
+  /** True while the fuel on board rests on that assumption, not on a recorded fill. */
+  fuelAssumed: boolean;
   /** What fills to full have corrected so far in this race. Empty until the first one. */
   corrections: Correction[];
   /** Gallons a fill to full would take right now. The default amount when logging a stop. */

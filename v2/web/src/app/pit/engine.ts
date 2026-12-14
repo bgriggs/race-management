@@ -15,6 +15,7 @@ import {
   FuelSourceKind,
   FuelWindow,
   Instant,
+  PitStop,
   ProjectedStop,
   Race,
   RangeEstimate,
@@ -95,7 +96,11 @@ export function greenMinutes(
   return total;
 }
 
-/** Splits the race so far into the periods between fuel stops, tracking fuel on board. */
+/**
+ * Splits the race so far into the periods between fuel stops, tracking fuel on board. A
+ * stop the car has left with no fuel recorded is taken as a fill to full until the crew
+ * says otherwise.
+ */
 export function fuelWindows(
   input: CarInput,
   race: Race,
@@ -104,10 +109,9 @@ export function fuelWindows(
 ): FuelWindow[] {
   const cfg = input.car.fuel;
   const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
+  const left = (s: PitStop) => s.pitOut !== null && s.pitOut <= now;
   const fuelStops = input.stops
-    .flatMap((s) =>
-      s.fuel !== null && s.fuel.gallons > 0 && s.pitIn <= now ? [{ ...s, fuel: s.fuel }] : [],
-    )
+    .filter((s) => s.pitIn <= now && (s.fuel === null ? left(s) : s.fuel.gallons > 0))
     .sort((a, b) => a.pitIn - b.pitIn);
 
   const windows: FuelWindow[] = [
@@ -116,6 +120,7 @@ export function fuelWindows(
       end: null,
       startFuelGal: cfg.tankCapacityGal,
       fill: null,
+      assumed: false,
       modelUsedGal: null,
       measuredUsedGal: null,
     },
@@ -126,17 +131,21 @@ export function fuelWindows(
     const used = baseRate * greenMinutes(prev.start, stop.pitIn, flags, cfg, input);
     const before = Math.max(0, prev.startFuelGal - used);
     prev.modelUsedGal = Math.min(prev.startFuelGal, used);
-    // A fill to full leaves no guesswork: the tank holds its capacity, and what went in is
-    // what was missing. Anything less is added to the estimate of what was on board.
-    const full = stop.fuel.filledToFull;
-    if (full) prev.measuredUsedGal = prev.startFuelGal - (cfg.tankCapacityGal - stop.fuel.gallons);
+    const toFull = cfg.tankCapacityGal - before;
+    const fuel = stop.fuel ?? { gallons: Math.round(toFull * 10) / 10, filledToFull: true };
+    // A recorded fill to full leaves no guesswork: the tank holds its capacity, and what
+    // went in is what was missing. Anything less is added to the estimate of what was on board.
+    if (stop.fuel?.filledToFull) {
+      prev.measuredUsedGal = prev.startFuelGal - (cfg.tankCapacityGal - stop.fuel.gallons);
+    }
     windows.push({
       start: stop.pitOut ?? stop.pitIn,
       end: null,
-      startFuelGal: full
+      startFuelGal: fuel.filledToFull
         ? cfg.tankCapacityGal
-        : Math.min(cfg.tankCapacityGal, before + stop.fuel.gallons),
-      fill: stop.fuel,
+        : Math.min(cfg.tankCapacityGal, before + fuel.gallons),
+      fill: fuel,
+      assumed: stop.fuel === null,
       modelUsedGal: null,
       measuredUsedGal: null,
     });
@@ -494,6 +503,11 @@ export function computeStrategy(
     pitByReason,
     stretchTo: pitBy === null ? null : active.emptyAt.expected,
     warning,
+    // The level is known again at the first recorded fill to full after an assumed one.
+    fuelAssumed: windows.reduce(
+      (assumed, w) => (w.assumed ? true : w.fill?.filledToFull ? false : assumed),
+      false,
+    ),
     unrecordedStops: input.stops.filter(
       (p) => p.fuel === null && p.pitOut !== null && p.pitOut <= now,
     ),
