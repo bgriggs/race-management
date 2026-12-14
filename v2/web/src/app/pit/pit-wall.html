@@ -805,8 +805,9 @@
     </header>
     <form class="panel" (ngSubmit)="saveGreen()">
       <p class="hint">
-        The session clock and its {{ mins(store.race.durationMinutes) }} run from the green flag.
-        The scheduled start was {{ clock(store.session().startsAt) }}.
+        The session clock starts at the green flag, and the
+        {{ mins(store.race.durationMinutes) }} length runs from it. The scheduled start was
+        {{ clock(store.session().startsAt) }}.
       </p>
       <div class="field">
         <label class="k wide" for="green-at">Green flag at</label>
