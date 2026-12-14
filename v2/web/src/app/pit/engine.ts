@@ -97,6 +97,16 @@ export function greenMinutes(
 }
 
 /**
+ * With no driver name from timing, a stop is taken as a driver change when the car sat in
+ * the box longer than the car's configured time. The new driver is unknown until the crew
+ * says who got in.
+ */
+export function assumeDriverChanged(stop: PitStop, cfg: CarFuelConfig): boolean {
+  const limit = cfg.assumeDriverChangeAfterSeconds;
+  return limit !== null && stop.pitOut !== null && (stop.pitOut - stop.pitIn) / 1000 > limit;
+}
+
+/**
  * Splits the race so far into the periods between fuel stops, tracking fuel on board. A
  * stop the car has left with no fuel recorded is taken as a fill to full until the crew
  * says otherwise.

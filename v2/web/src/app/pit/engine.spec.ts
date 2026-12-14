@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeStrategy, greenMinutes } from './engine';
+import { assumeDriverChanged, computeStrategy, greenMinutes } from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
 const MIN = 60_000;
@@ -39,6 +39,26 @@ describe('greenMinutes', () => {
     ];
     // 60 real minutes: 10 red count 0, 15 yellow count 10, 35 green count 35.
     expect(greenMinutes(0, 60 * MIN, flags, car.fuel)).toBeCloseTo(45);
+  });
+});
+
+describe('assumeDriverChanged', () => {
+  const stop = (seconds: number | null) => ({
+    id: 'p',
+    carId: 'c',
+    pitIn: 0,
+    pitOut: seconds === null ? null : seconds * 1000,
+    fuel: null,
+    reportedUsedGal: {},
+    source: 'geofence' as const,
+  });
+
+  it('goes by the time in the box against the car setting', () => {
+    const cfg = { ...car.fuel, assumeDriverChangeAfterSeconds: 45 };
+    expect(assumeDriverChanged(stop(30), cfg)).toBe(false);
+    expect(assumeDriverChanged(stop(120), cfg)).toBe(true);
+    expect(assumeDriverChanged(stop(null), cfg)).toBe(false);
+    expect(assumeDriverChanged(stop(120), car.fuel)).toBe(false);
   });
 });
 

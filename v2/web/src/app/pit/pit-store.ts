@@ -168,6 +168,43 @@ export class PitStore {
     this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel } : s)));
   }
 
+  /**
+   * Says who got in at a stop that race data detected: a driver, or null for the same
+   * driver as before, which also undoes an assumed change.
+   */
+  setDriverAtStop(stop: PitStop, driverId: string | null): void {
+    this.allStints.update((stints) => {
+      const mine = stints.filter((s) => s.carId === stop.carId);
+      const started = mine.find((s) => s.start === stop.pitIn);
+      const before = mine.find(
+        (s) => s.start < stop.pitIn && (s.end === null || s.end >= stop.pitIn),
+      );
+      if (driverId === null) {
+        if (!started || !before) return stints;
+        return stints
+          .filter((s) => s !== started)
+          .map((s) => (s === before ? { ...s, end: started.end } : s));
+      }
+      if (started) {
+        return stints.map((s) =>
+          s === started ? { ...s, driverId, source: 'manual' as const } : s,
+        );
+      }
+      if (!before) return stints;
+      return [
+        ...stints.map((s) => (s === before ? { ...s, end: stop.pitIn } : s)),
+        {
+          id: `s-${stop.id}`,
+          carId: stop.carId,
+          driverId,
+          start: stop.pitIn,
+          end: before.end,
+          source: 'manual' as const,
+        },
+      ];
+    });
+  }
+
   /** The gallons a fill to full should have taken at a past stop: the default for recording it. */
   gallonsToFullAt(stop: PitStop): number {
     const input = this.inputs().find((i) => i.car.id === stop.carId);

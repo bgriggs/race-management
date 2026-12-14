@@ -74,8 +74,11 @@
           <span aria-hidden="true">⚠</span>
           <span
             ><b>Fuel not recorded</b> for the stop at {{ u.at }}. The numbers assume a full tank
-            went in.</span
-          >
+            went in.
+            @if (u.driverUnknown) {
+              A driver change is assumed from the time in the box.
+            }
+          </span>
           <button type="button" (click)="toggle(car.id, 'log', u.stop)">Record fuel</button>
         </div>
       }
@@ -177,21 +180,28 @@
               </div>
             }
           </div>
-          @if (!panel()?.stop) {
-            <label class="field">
-              <span class="k">Driver</span>
-              <select name="driver" [(ngModel)]="logDriver">
+          <label class="field">
+            <span class="k">Driver</span>
+            <select name="driver" [(ngModel)]="logDriver">
+              @if (stopInForm(row); as u) {
+                @if (u.driverUnknown) {
+                  <option value="">Driver changed, pick who</option>
+                  <option value="same">Same driver ({{ u.driverBefore }})</option>
+                } @else {
+                  <option value="">No change</option>
+                }
+              } @else {
                 <option value="">Same driver ({{ row.driver }})</option>
-                @for (id of car.driverIds; track id) {
-                  @for (d of store.drivers; track d.id) {
-                    @if (d.id === id) {
-                      <option [value]="d.id">{{ d.name }}</option>
-                    }
+              }
+              @for (id of car.driverIds; track id) {
+                @for (d of store.drivers; track d.id) {
+                  @if (d.id === id) {
+                    <option [value]="d.id">{{ d.name }}</option>
                   }
                 }
-              </select>
-            </label>
-          }
+              }
+            </select>
+          </label>
           <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
             {{
               panel()?.stop

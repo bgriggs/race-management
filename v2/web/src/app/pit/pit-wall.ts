@@ -62,7 +62,16 @@ interface Row {
   lastStop: string | null;
   corrections: { label: string; from: string; to: string; tip: string }[];
   /** Stops the car has left with no fuel recorded, each with its place on the timeline. */
-  unrecorded: { stop: PitStop; at: string; left: number; tip: string }[];
+  unrecorded: {
+    stop: PitStop;
+    at: string;
+    left: number;
+    tip: string;
+    /** A driver change was assumed from the time in the box, and nobody has said who got in. */
+    driverUnknown: boolean;
+    /** Who was driving on the way in. */
+    driverBefore: string;
+  }[];
 }
 
 /** `stop` is set when the log form is recording fuel for a stop that was detected earlier. */
@@ -201,12 +210,20 @@ export class PitWall {
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
         corrections: s.corrections.map((c) => this.correctionRow(c)),
-        unrecorded: s.unrecordedStops.map((stop) => ({
-          stop,
-          at: this.elapsed(stop.pitIn),
-          left: this.pct(stop.pitIn),
-          tip: `Pitted ${this.elapsed(stop.pitIn)} to ${this.elapsed(stop.pitOut ?? stop.pitIn)} (from ${stop.source}). Fuel not recorded.`,
-        })),
+        unrecorded: s.unrecordedStops.map((stop) => {
+          const started = input.stints.find((st) => st.start === stop.pitIn);
+          const before = input.stints.find(
+            (st) => st.start < stop.pitIn && (st.end === null || st.end >= stop.pitIn),
+          );
+          return {
+            stop,
+            at: this.elapsed(stop.pitIn),
+            left: this.pct(stop.pitIn),
+            tip: `Pitted ${this.elapsed(stop.pitIn)} to ${this.elapsed(stop.pitOut ?? stop.pitIn)} (from ${stop.source}). Fuel not recorded.`,
+            driverUnknown: !!started && started.driverId === null,
+            driverBefore: before ? name(before.driverId) : 'unknown',
+          };
+        }),
         lastStop: first ? this.stopLabel(s.projectedStops[s.projectedStops.length - 1]) : null,
       };
     });
@@ -333,6 +350,12 @@ export class PitWall {
     this.fullTank(carId);
   }
 
+  /** The flagged stop the open form is recording, if it belongs to this row. */
+  protected stopInForm(row: Row): Row['unrecorded'][number] | undefined {
+    const id = this.panel()?.stop?.id;
+    return row.unrecorded.find((u) => u.stop.id === id);
+  }
+
   protected isOpen(carId: string, kind: Panel['kind']): boolean {
     const open = this.panel();
     return open?.carId === carId && open.kind === kind;
@@ -384,8 +407,14 @@ export class PitWall {
     if (gallons === null || !(gallons >= 0)) return;
     const fuel = { gallons, filledToFull: gallons > 0 && this.logFull };
     const stop = this.panel()?.stop;
-    if (stop) this.store.recordFuel(stop.id, fuel);
-    else this.store.logStop(carId, fuel, this.logDriver || null);
+    if (stop) {
+      this.store.recordFuel(stop.id, fuel);
+      // '' leaves the driver as race data has it, 'same' undoes an assumed change.
+      if (this.logDriver === 'same') this.store.setDriverAtStop(stop, null);
+      else if (this.logDriver) this.store.setDriverAtStop(stop, this.logDriver);
+    } else {
+      this.store.logStop(carId, fuel, this.logDriver || null);
+    }
     this.panel.set(null);
   }
 }

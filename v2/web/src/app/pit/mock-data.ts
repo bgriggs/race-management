@@ -109,15 +109,17 @@ export const MOCK_CARS: Car[] = [
   },
 ];
 
-/** [car, driver, from minute, to minute] for the whole race. */
-const STINT_SCRIPT: [string, string, number, number | null][] = [
+/** [car, driver or null for unknown, from minute, to minute] for the whole race. */
+const STINT_SCRIPT: [string, string | null, number, number | null][] = [
   ['car-42', 'd-brian', 0, 98],
   ['car-42', 'd-alex', 98, 205],
   ['car-42', 'd-sam', 205, 305],
   ['car-42', 'd-brian', 305, null],
   ['car-7', 'd-dana', 0, 158],
   ['car-7', 'd-lee', 158, 228],
-  ['car-7', 'd-dana', 228, 340],
+  // Timing gave no name here. The car sat two minutes, so a driver change is assumed.
+  // It was Dana, who burns at the car's own rate.
+  ['car-7', null, 228, 340],
   ['car-7', 'd-lee', 340, null],
   ['car-119', 'd-pat', 0, 84],
   ['car-119', 'd-kim', 84, 215],
@@ -132,7 +134,7 @@ export const MOCK_STINTS: Stint[] = STINT_SCRIPT.map(([carId, driverId, from, to
   driverId,
   start: at(from),
   end: to === null ? null : at(to),
-  source: carId === 'car-42' ? 'timing' : 'manual',
+  source: driverId === null ? 'assumed' : carId === 'car-42' ? 'timing' : 'manual',
 }));
 
 export const MOCK_LAP_SECONDS: Record<string, number | null> = {
