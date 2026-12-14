@@ -57,3 +57,23 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - The big number on each car is the Pit by countdown ("Pit in 56 min"), with the time of day beside it. The range, its low and high, and the laps sit smaller underneath.
 - A stop can carry one optional free-text note, such as a tire or oil. There is no checklist of pit work. A stop with a note shows a pencil mark on the timeline, and the note is in its hover text.
 - Each car has a Race log button that opens a dialog with a table: the start and every stop, with race time, time of day, time on track before it, time in the box, fuel, driver and note. Each stop row can open that stop for editing. A summary line gives the stop count, gallons recorded and total time in the box.
+- A race is set up by hand, inside an event. See "Events and sessions" below.
+
+## Events and sessions
+
+An event is a race weekend. It holds the Red Mist link, the cars and drivers the team brought, and any number of sessions. A session is a practice, a qualifying or a race, with a name, a start time and a length. An event can hold several races. The pit wall shows one session at a time, picked in its header or opened from the Events page.
+
+Each session has its own stints, stops and flags. A stop logged in practice does not show up in the race. Each session also says who starts in each car.
+
+Practice and qualifying sessions are there to calibrate before the race. A fill to full in one of them corrects the full-tank range and the sensor factors the same way it does in a race. In a pre-race session the crew can keep those corrected values as the car's starting values at any time, so the race starts from them. In a race that offer appears when the race is over.
+
+The Red Mist link follows the old implementation (`services/cloud/Cloud.Shared/Database/Models/Race.cs`, `ui/race-management-cloud/src/app/settings/races`, ADR-0008):
+
+- Event ID: optional. When set, it takes precedence over the organization.
+- Organization: optional, picked from the list Red Mist returns. It is for the time before the event ID is known. With only the organization set, its currently live event is followed.
+- Access code: optional, up to 6 characters, only for private events.
+- The event stores an IANA time zone for its session times, picked from a US list.
+
+Carried over from the old design but not built yet: the activation window (30 minutes before the start to 30 minutes after the end, extended while Red Mist reports the event live), the organization list loaded from Red Mist, and mapping Red Mist sessions to these sessions. In the mock, session times are in the laptop's own time zone and the organizations are placeholders.
+
+Events and sessions are edited in modal dialogs on the Events page. An event always has at least one session, and there is always at least one event. A new event starts with one race the next day at 9:00 for 8 hours.

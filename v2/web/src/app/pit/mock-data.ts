@@ -15,6 +15,10 @@ import {
   Instant,
   PitStop,
   Race,
+  RaceEvent,
+  RedMistOrganization,
+  Session,
+  SessionKind,
   Stint,
 } from './models';
 
@@ -321,3 +325,58 @@ function buildStops(): PitStop[] {
 }
 
 export const MOCK_STOPS: PitStop[] = buildStops();
+
+// ---------------------------------------------------------------------------------------
+// Events and sessions
+// ---------------------------------------------------------------------------------------
+
+/** Stand-ins for the organizations Red Mist would list. */
+export const MOCK_ORGANIZATIONS: RedMistOrganization[] = [
+  { id: 1, name: 'Example Endurance Series' },
+  { id: 2, name: 'Sample Racing League' },
+  { id: 3, name: 'Demo Club Racing' },
+];
+
+const FIRST_DRIVERS: Record<string, string | null> = Object.fromEntries(
+  MOCK_CARS.map((c) => [c.id, c.driverIds[0] ?? null]),
+);
+
+function session(
+  id: string,
+  kind: SessionKind,
+  name: string,
+  startMinute: number,
+  durationMinutes: number,
+): Session {
+  return {
+    id,
+    eventId: 'event-1',
+    kind,
+    name,
+    startsAt: at(startMinute),
+    durationMinutes,
+    startingDriverIds: { ...FIRST_DRIVERS },
+  };
+}
+
+/**
+ * One weekend with a practice and qualifying on Friday and an 8 hour race on each of the
+ * next two days. Only the first race is scripted. The others start empty. The event id is
+ * not known yet, so the event is tied to Red Mist by its organization.
+ */
+export const MOCK_EVENTS: RaceEvent[] = [
+  {
+    id: 'event-1',
+    name: 'Mock 8 Hour Weekend',
+    timeZone: 'America/Chicago',
+    notes: '',
+    redMist: { eventId: null, organizationId: 1, accessCode: null },
+    entries: MOCK_CARS.map((c) => ({ carId: c.id, driverIds: [...c.driverIds] })),
+    sessions: [
+      session('practice-1', 'practice', 'Practice', -18 * 60, 60),
+      session('qualifying-1', 'qualifying', 'Qualifying', -16 * 60, 20),
+      session(MOCK_RACE.id, 'race', 'Race 1', 0, MOCK_RACE.durationMinutes),
+      session('race-2', 'race', 'Race 2', 24 * 60, 480),
+    ],
+  },
+];

@@ -1,0 +1,106 @@
+/* Shared by the pit wall and the events page: colors, buttons and the modal dialog. */
+:host {
+  --surface: #191919;
+  --plane: #0b0b0b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #2a2a2a;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  display: block;
+  color: var(--ink);
+}
+
+button {
+  background: #2a2a2a;
+  color: var(--ink);
+  border: 0;
+  border-radius: 4px;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+button:hover:not(:disabled) {
+  background: #383838;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.on {
+  background: #4a4a4a;
+}
+
+button.primary {
+  background: #1b64be;
+}
+
+/* Data entry happens in a modal dialog over the board. */
+.modal {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 4rem);
+  padding: 0;
+  border: 1px solid #3d3d3d;
+  border-radius: 8px;
+  background: #212121;
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.modal header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem 0.6rem;
+  border-bottom: 1px solid #333;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.modal .x {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.modal .danger {
+  margin-right: auto;
+  background: none;
+  border: 1px solid var(--critical);
+  color: var(--ink);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.k {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}

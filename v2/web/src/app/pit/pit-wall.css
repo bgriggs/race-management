@@ -1,17 +1,3 @@
-:host {
-  --surface: #191919;
-  --plane: #0b0b0b;
-  --ink: #efefef;
-  --ink-2: #9c9c9c;
-  --grid: #2a2a2a;
-  --good: #0aac23;
-  --warning: #fbb315;
-  --serious: #f18a59;
-  --critical: #dc3c3d;
-  display: block;
-  color: var(--ink);
-}
-
 .top {
   display: flex;
   align-items: flex-end;
@@ -19,29 +5,35 @@
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
 }
+
 h1 {
   margin: 0;
   font-size: 1.4rem;
 }
+
 .sub,
 .k {
   color: var(--ink-2);
   font-size: 0.75rem;
 }
+
 .stat {
   display: flex;
   flex-direction: column;
 }
+
 .stat .v {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
+
 .scrub {
   flex: 1;
   min-width: 16rem;
   display: flex;
   flex-direction: column;
 }
+
 .scrub input {
   width: 100%;
   padding: 0;
@@ -52,18 +44,22 @@ h1 {
   align-items: center;
   gap: 0.4rem;
 }
+
 .flag-chip i {
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 2px;
   background: var(--good);
 }
+
 .flag-chip[data-flag='yellow'] i {
   background: var(--warning);
 }
+
 .flag-chip[data-flag='code'] i {
   background: var(--serious);
 }
+
 .flag-chip[data-flag='red'] i {
   background: var(--critical);
 }
@@ -78,17 +74,20 @@ h1 {
   color: var(--ink-2);
   font-size: 0.75rem;
 }
+
 .legend li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
+
 .sw {
   width: 1.4rem;
   height: 0.7rem;
   border-radius: 2px;
   display: inline-block;
 }
+
 .sw.pit-by {
   width: 0;
   height: 0.9rem;
@@ -102,6 +101,7 @@ h1 {
   background: var(--surface);
   border-radius: 6px;
 }
+
 .board > * {
   border-bottom: 1px solid var(--grid);
 }
@@ -109,18 +109,22 @@ h1 {
 .info {
   padding: 0.75rem;
 }
+
 .axis-info {
   padding: 0;
 }
+
 .car-head {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
 }
+
 .num {
   font-size: 1.5rem;
   font-weight: 700;
 }
+
 .who small {
   color: var(--ink-2);
   margin-left: 0.4rem;
@@ -133,18 +137,21 @@ h1 {
   gap: 0.1rem 0.45rem;
   margin-top: 0.25rem;
 }
+
 .range .big {
   font-size: 2.2rem;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+
 .range .unit,
 .range .spread,
 .range .laps {
   color: var(--ink-2);
   font-size: 0.8rem;
 }
+
 .range .laps {
   flex-basis: 100%;
 }
@@ -155,6 +162,7 @@ h1 {
   padding: 0;
   font-size: 0.8rem;
 }
+
 .sources li {
   display: grid;
   grid-template-columns: 6.5rem 1fr auto;
@@ -163,13 +171,16 @@ h1 {
   border-radius: 3px;
   color: var(--ink-2);
 }
+
 .sources li.active {
   background: #2a2a2a;
   color: var(--ink);
 }
+
 .sources li.off {
   opacity: 0.7;
 }
+
 .sources em {
   font-style: normal;
   font-size: 0.7rem;
@@ -179,6 +190,7 @@ h1 {
 .plot {
   position: relative;
 }
+
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -186,21 +198,26 @@ h1 {
   margin: 1.2rem 0 0;
   font-size: 0.8rem;
 }
+
 .facts > div {
   display: flex;
   flex-direction: column;
 }
+
 .facts dt {
   color: var(--ink-2);
   font-size: 0.7rem;
 }
+
 .facts dd {
   margin: 0;
 }
+
 .facts .wide {
   flex: 1;
   min-width: 16rem;
 }
+
 .tag {
   margin-left: 0.3rem;
   padding: 0 0.3rem;
@@ -208,19 +225,24 @@ h1 {
   background: #2a2a2a;
   font-size: 0.7rem;
 }
+
 .call b {
   margin-right: 0.4rem;
 }
+
 .call span {
   color: var(--ink-2);
   margin-right: 0.3rem;
 }
+
 .call[data-call='pit'] b {
   color: var(--good);
 }
+
 .call[data-call='stay'] b {
   color: var(--serious);
 }
+
 .warning {
   margin: 0.5rem 0 0;
   font-size: 0.8rem;
@@ -232,28 +254,7 @@ h1 {
   gap: 0.4rem;
   margin-top: 0.6rem;
 }
-button {
-  background: #2a2a2a;
-  color: var(--ink);
-  border: 0;
-  border-radius: 4px;
-  padding: 0.25rem 0.6rem;
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-button:hover:not(:disabled) {
-  background: #383838;
-}
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-button.on {
-  background: #4a4a4a;
-}
-button.primary {
-  background: #1b64be;
-}
+
 .panel {
   margin-top: 0.5rem;
   padding: 0.5rem;
@@ -264,29 +265,36 @@ button.primary {
   gap: 0.5rem;
   font-size: 0.8rem;
 }
+
 .field {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
 .field.col {
   flex-direction: column;
   align-items: stretch;
 }
+
 .field .k {
   width: 3.5rem;
 }
+
 .field.col .k {
   width: auto;
 }
+
 .seg {
   display: flex;
   gap: 2px;
 }
+
 input[type='number'] {
   width: 4rem;
 }
+
 input,
 select {
   background: var(--plane);
@@ -296,14 +304,17 @@ select {
   padding: 0.15rem 0.3rem;
   font-size: 0.8rem;
 }
+
 .src {
   display: flex;
   align-items: center;
   gap: 0.3rem;
 }
+
 .src .grow {
   flex: 1;
 }
+
 .src button {
   padding: 0.1rem 0.35rem;
 }
@@ -317,10 +328,12 @@ select {
   font-size: 0.7rem;
   text-align: right;
 }
+
 .lanes span {
   height: 22px;
   line-height: 22px;
 }
+
 .axis-lanes {
   padding-top: 1.5rem;
 }
@@ -330,9 +343,11 @@ select {
   padding: 0.75rem 0 0.75rem;
   margin-right: 1rem;
 }
+
 .tl.axis {
   padding-top: 1.5rem;
 }
+
 .tick {
   position: absolute;
   top: 0.2rem;
@@ -341,6 +356,7 @@ select {
   font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
 }
+
 .grid {
   position: absolute;
   top: 0;
@@ -348,6 +364,7 @@ select {
   width: 1px;
   background: var(--grid);
 }
+
 .lane {
   position: relative;
   height: 22px;
@@ -365,36 +382,44 @@ select {
   font-size: 0.72rem;
   line-height: 22px;
 }
+
 /* The 2px surface gap between touching bars. */
 .bar {
   border-right: 2px solid var(--surface);
 }
+
 .bar span {
   padding: 0 0.4rem;
 }
+
 .stint {
   color: #fff;
 }
+
 .fuel-past,
 .sw.fuel-used {
   background: #4a4a4a;
 }
+
 .fuel-used {
   background: #5c5c5c;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   border-right: 0;
 }
+
 .fuel-left,
 .sw.fuel-left {
   background: #c9c9c9;
   color: #0b0b0b;
 }
+
 .fuel-left {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   border-right: 0;
 }
+
 .fuel-spread,
 .sw.fuel-spread {
   background: repeating-linear-gradient(
@@ -403,19 +428,23 @@ select {
     rgba(239, 239, 239, 0.55) 3px 6px
   );
 }
+
 .fuel-spread {
   border-right: 0;
   border-radius: 0;
 }
+
 .planned,
 .sw.planned {
   background: #303030;
   box-shadow: inset 3px 0 0 var(--ink);
 }
+
 .caution,
 .sw.caution {
   background: rgba(10, 172, 35, 0.35);
 }
+
 .caution {
   border-right: 0;
 }
@@ -423,20 +452,25 @@ select {
 .flags {
   margin-bottom: 0;
 }
+
 .flag {
   color: #0b0b0b;
   border-radius: 2px;
   text-align: center;
 }
+
 .flag span {
   padding: 0;
 }
+
 .flag[data-flag='yellow'] {
   background: var(--warning);
 }
+
 .flag[data-flag='code'] {
   background: var(--serious);
 }
+
 .flag[data-flag='red'] {
   background: var(--critical);
   color: #fff;
@@ -450,6 +484,7 @@ select {
   background: var(--ink);
   pointer-events: none;
 }
+
 .now span {
   position: absolute;
   bottom: 100%;
@@ -460,10 +495,12 @@ select {
   padding: 0 0.3rem;
   border-radius: 3px;
 }
+
 .tl.axis .now span {
   bottom: auto;
   top: 0;
 }
+
 .pit-by {
   position: absolute;
   top: -4px;
@@ -471,10 +508,12 @@ select {
   border-left: 1.5px dashed var(--ink-2);
   pointer-events: none;
 }
+
 .pit-by.planned {
   border-left-style: solid;
   border-left-color: var(--ink);
 }
+
 .pit-by span {
   position: absolute;
   top: 100%;
@@ -497,18 +536,21 @@ select {
   pointer-events: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
+
 .switch {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   cursor: pointer;
 }
+
 .switch input {
   position: absolute;
   opacity: 0;
   width: 0;
   height: 0;
 }
+
 .switch i {
   position: relative;
   width: 2.1rem;
@@ -517,6 +559,7 @@ select {
   background: #4a4a4a;
   transition: background 0.15s;
 }
+
 .switch i::after {
   content: '';
   position: absolute;
@@ -528,23 +571,29 @@ select {
   background: var(--ink);
   transition: transform 0.15s;
 }
+
 .switch input:checked + i {
   background: #1b64be;
 }
+
 .switch input:checked + i::after {
   transform: translateX(0.95rem);
 }
+
 .switch input:focus-visible + i {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
 .switch span {
   min-width: 4.5rem;
 }
+
 .gal {
   flex-basis: 100%;
   padding-left: 3.9rem;
 }
+
 .panel .seg {
   padding-left: 3.9rem;
 }
@@ -553,11 +602,13 @@ select {
   margin: 0.4rem 0;
   font-size: 0.8rem;
 }
+
 .corr ul {
   list-style: none;
   margin: 0.15rem 0 0;
   padding: 0;
 }
+
 .corr li {
   display: grid;
   grid-template-columns: 9rem 1fr;
@@ -565,6 +616,7 @@ select {
   padding: 0.05rem 0.35rem;
   color: var(--ink-2);
 }
+
 .corr b {
   color: var(--ink);
   font-weight: 600;
@@ -573,6 +625,7 @@ select {
 .info.flagged {
   box-shadow: inset 4px 0 0 var(--warning);
 }
+
 .alert {
   display: flex;
   align-items: center;
@@ -583,14 +636,17 @@ select {
   border-radius: 4px;
   font-size: 0.8rem;
 }
+
 .alert > span:first-child {
   color: var(--warning);
   font-size: 1rem;
 }
+
 .alert button {
   margin-left: auto;
   white-space: nowrap;
 }
+
 .unrec {
   position: absolute;
   top: -3px;
@@ -607,6 +663,7 @@ select {
   font-size: 0.7rem;
   white-space: nowrap;
 }
+
 .tag.assumed {
   margin-left: 0;
   border: 1px solid var(--warning);
@@ -619,32 +676,39 @@ select {
   align-items: center;
   gap: 2px;
 }
+
 .flags-set button {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.3rem 0.6rem;
 }
+
 .flags-set button i {
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 2px;
   background: var(--good);
 }
+
 .flags-set button[data-flag='yellow'] i {
   background: var(--warning);
 }
+
 .flags-set button[data-flag='code'] i {
   background: var(--serious);
 }
+
 .flags-set button[data-flag='red'] i {
   background: var(--critical);
 }
+
 .flags-set button.on {
   background: #4a4a4a;
   box-shadow: inset 0 -2px 0 var(--ink);
   font-weight: 600;
 }
+
 .nudge {
   display: flex;
   align-items: center;
@@ -653,6 +717,7 @@ select {
   color: var(--ink-2);
   font-size: 0.75rem;
 }
+
 .nudge button {
   padding: 0.05rem 0.4rem;
 }
@@ -662,10 +727,12 @@ select {
   align-items: center;
   gap: 0.35rem;
 }
+
 .settings label span {
   width: 10.5rem;
   color: var(--ink-2);
 }
+
 .keep {
   display: flex;
   align-items: center;
@@ -676,44 +743,12 @@ select {
   border-radius: 4px;
   font-size: 0.8rem;
 }
+
 .keep button {
   margin-left: auto;
   white-space: nowrap;
 }
 
-/* Data entry happens in a modal dialog over the board. */
-.modal {
-  width: min(30rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 4rem);
-  padding: 0;
-  border: 1px solid #3d3d3d;
-  border-radius: 8px;
-  background: #212121;
-  color: var(--ink);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
-}
-.modal::backdrop {
-  background: rgb(0 0 0 / 0.6);
-}
-.modal header {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  padding: 0.8rem 1rem 0.6rem;
-  border-bottom: 1px solid #333;
-}
-.modal h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-.modal .x {
-  margin-left: auto;
-  background: none;
-  border: 0;
-  color: var(--ink-2);
-  cursor: pointer;
-}
 .modal .panel {
   margin: 0;
   padding: 0.9rem 1rem 1rem;
@@ -721,27 +756,18 @@ select {
   background: none;
   font-size: 0.85rem;
 }
-.modal footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-.modal .danger {
-  margin-right: auto;
-  background: none;
-  border: 1px solid var(--critical);
-  color: var(--ink);
-}
+
 .bar.click,
 button.unrec {
   cursor: pointer;
 }
+
 .bar.click:hover,
 .bar.click:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
+
 .unrec.plain {
   border-color: #5a5a5a;
   color: var(--ink-2);
@@ -766,6 +792,7 @@ button.unrec {
 .range .big.word {
   font-size: 1.6rem;
 }
+
 .range .laps .tag {
   margin-left: 0.3rem;
 }
@@ -774,6 +801,7 @@ button.unrec {
   flex: 1;
   min-width: 0;
 }
+
 .modal .panel .k {
   min-width: 3.4rem;
 }
@@ -781,14 +809,17 @@ button.unrec {
 .modal.wide {
   width: min(56rem, calc(100vw - 2rem));
 }
+
 .modal .panel {
   overflow: auto;
 }
+
 .log {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
+
 .log th,
 .log td {
   padding: 0.3rem 0.6rem 0.3rem 0;
@@ -797,31 +828,38 @@ button.unrec {
   white-space: nowrap;
   font-weight: 400;
 }
+
 .log thead th {
   color: var(--ink-2);
   font-size: 0.75rem;
 }
+
 .log tbody th {
   font-weight: 600;
 }
+
 .log .note-cell {
   white-space: normal;
 }
+
 .log td.missing {
   color: var(--warning);
 }
+
 .log td button {
   padding: 0.1rem 0.5rem;
 }
+
 .modal .sum {
   margin-right: auto;
   align-self: center;
   color: var(--ink-2);
 }
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+
+.session {
+  margin-top: 0.15rem;
+  background: #2a2a2a;
+  color: var(--ink);
+  border: 0;
+  border-radius: 4px;
 }

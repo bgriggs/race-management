@@ -1,0 +1,153 @@
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 1rem;
+}
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.event {
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem 1rem;
+  background: var(--surface);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.head button {
+  margin-left: auto;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  margin: 0.6rem 0 0.8rem;
+}
+dt {
+  color: var(--ink-2);
+  font-size: 0.7rem;
+}
+dd {
+  margin: 0;
+  max-width: 34rem;
+}
+.entry {
+  display: block;
+}
+table {
+  width: 100%;
+  margin-bottom: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: 0.3rem 0.75rem 0.3rem 0;
+  border-bottom: 1px solid #2c2c2c;
+  font-weight: 400;
+}
+thead th {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+tbody th {
+  font-weight: 600;
+}
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.tag {
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  border: 1px solid #5a5a5a;
+  border-radius: 3px;
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+/* Forms inside the dialogs */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  overflow: auto;
+  font-size: 0.85rem;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.form small {
+  color: var(--ink-2);
+  font-size: 0.72rem;
+}
+.form input[type='text'],
+.form input[type='number'],
+.form input[type='datetime-local'],
+.form select,
+.form textarea {
+  font: inherit;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #3d3d3d;
+  border-radius: 4px;
+  background: #161616;
+  color: var(--ink);
+}
+.form .short {
+  width: 8rem;
+}
+.form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border: 1px solid #333;
+  border-radius: 6px;
+}
+.form legend {
+  padding: 0 0.3rem;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+.form .check,
+.form .inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+.form .inline b {
+  min-width: 3rem;
+}
+.car {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+.car > .check {
+  min-width: 4rem;
+}
+.drivers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+.pair {
+  display: flex;
+  gap: 1rem;
+}

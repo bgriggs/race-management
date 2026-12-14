@@ -5,9 +5,11 @@ import {
   JUG_SIZE_GAL,
   MOCK_CARS,
   MOCK_DRIVERS,
+  MOCK_EVENTS,
   MOCK_FLAGS,
   MOCK_LAP_SECONDS,
   MOCK_NOW_MINUTE,
+  MOCK_ORGANIZATIONS,
   MOCK_RACE,
   MOCK_STINTS,
   MOCK_STOPS,
@@ -22,14 +24,19 @@ import {
   Flag,
   FlagPeriod,
   Driver,
+  EventEntry,
   FuelAdded,
+  FuelTelemetry,
   Instant,
   PitStop,
+  RaceEvent,
+  Session,
   Stint,
 } from './models';
 
 const MIN = 60_000;
 const NO_PLAN: CrewPlan = { plannedPitAt: null, rangeOverride: null };
+const NO_TELEMETRY: FuelTelemetry = { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
 
 /**
  * State behind the pit wall. Mock data for now, with a movable clock so the screen can be
@@ -37,26 +44,57 @@ const NO_PLAN: CrewPlan = { plannedPitAt: null, rangeOverride: null };
  */
 @Injectable({ providedIn: 'root' })
 export class PitStore {
-  readonly race = MOCK_RACE;
   readonly jugSizeGal = JUG_SIZE_GAL;
   readonly drivers: Driver[] = MOCK_DRIVERS;
+  readonly organizations = MOCK_ORGANIZATIONS;
 
-  /** Mock clock, in minutes since the race start. */
+  /** Every event the team has set up, each with its sessions. There is always at least one. */
+  readonly events = signal<RaceEvent[]>(MOCK_EVENTS);
+  private readonly sessionId = signal(MOCK_RACE.id);
+  /** The session on the pit wall. */
+  readonly session = computed<Session>(() => {
+    const all = this.events().flatMap((e) => e.sessions);
+    return all.find((s) => s.id === this.sessionId()) ?? all[0];
+  });
+  readonly event = computed<RaceEvent>(
+    () => this.events().find((e) => e.id === this.session().eventId) ?? this.events()[0],
+  );
+
+  /** The session as the fuel math sees it: a start and a length. */
+  get race(): Session {
+    return this.session();
+  }
+  get raceEnd(): Instant {
+    return this.race.startsAt + this.race.durationMinutes * MIN;
+  }
+
+  /** Mock clock, in minutes since the session start. */
   readonly nowMinute = signal(MOCK_NOW_MINUTE);
   readonly now = computed<Instant>(() => this.race.startsAt + this.nowMinute() * MIN);
-  readonly raceEnd = this.race.startsAt + this.race.durationMinutes * MIN;
 
+  /** The garage. A car's fuel settings live here and are reused at every event. */
   readonly cars = signal<Car[]>(MOCK_CARS);
+  // Stints, stops and flags of every session. A session sees the ones inside its own time.
   private readonly allStints = signal<Stint[]>(MOCK_STINTS);
   private readonly allStops = signal<PitStop[]>(MOCK_STOPS);
   private readonly plans = signal<Record<string, CrewPlan>>({});
+  private readonly allFlags = signal<FlagPeriod[]>(MOCK_FLAGS);
+
+  constructor() {
+    for (const event of this.events()) {
+      for (const s of event.sessions) this.syncStartStints(s, event.entries);
+    }
+  }
+
+  private inSession(t: Instant): boolean {
+    return t >= this.race.startsAt && t <= this.raceEnd;
+  }
 
   // Only what has happened by the mock clock is visible, and anything still running is open.
-  private readonly allFlags = signal<FlagPeriod[]>(MOCK_FLAGS);
   readonly flags = computed(() => {
     const now = this.now();
     return this.allFlags()
-      .filter((f) => f.start <= now)
+      .filter((f) => this.inSession(f.start) && f.start <= now)
       .map((f) => ({ ...f, end: f.end !== null && f.end > now ? null : f.end }));
   });
   readonly flag = computed(() => flagAt(this.flags(), this.now()));
@@ -64,20 +102,25 @@ export class PitStore {
   readonly inputs = computed<CarInput[]>(() => {
     const now = this.now();
     const flags = this.flags();
-    return this.cars().map((car) => {
+    // Only the first mock race has a scripted car behind it to send telemetry.
+    const scripted = this.race.id === MOCK_RACE.id;
+    return this.event().entries.flatMap((entry) => {
+      const garage = this.cars().find((c) => c.id === entry.carId);
+      if (!garage) return [];
+      const car = { ...garage, driverIds: entry.driverIds };
       const base = {
         car,
         drivers: this.drivers,
         stints: this.allStints()
-          .filter((s) => s.carId === car.id && s.start <= now)
+          .filter((s) => s.carId === car.id && this.inSession(s.start) && s.start <= now)
           .map((s) => ({ ...s, end: s.end !== null && s.end > now ? null : s.end })),
         stops: this.allStops()
-          .filter((s) => s.carId === car.id && s.pitIn <= now)
+          .filter((s) => s.carId === car.id && this.inSession(s.pitIn) && s.pitIn <= now)
           .map((s) => ({ ...s, pitOut: s.pitOut !== null && s.pitOut > now ? null : s.pitOut })),
         timing: { avgLapSeconds: MOCK_LAP_SECONDS[car.id] ?? null },
         plan: this.plans()[car.id] ?? NO_PLAN,
       };
-      return { ...base, telemetry: mockTelemetry(base, flags, now) };
+      return [{ ...base, telemetry: scripted ? mockTelemetry(base, flags, now) : NO_TELEMETRY }];
     });
   });
 
@@ -112,15 +155,16 @@ export class PitStore {
     const now = this.now();
     if (flag === this.flag()) return;
     this.allFlags.update((flags) => {
+      const others = flags.filter((f) => !this.inSession(f.start));
       // Whatever was out ends now, and anything after now is replaced.
       const kept = flags
-        .filter((f) => f.start < now)
+        .filter((f) => this.inSession(f.start) && f.start < now)
         .map((f) =>
           f.end === null || f.end > now ? { ...f, end: now, source: 'manual' as const } : f,
         );
       return flag === 'green'
-        ? kept
-        : [...kept, { flag, start: now, end: null, source: 'manual' as const }];
+        ? [...others, ...kept]
+        : [...others, ...kept, { flag, start: now, end: null, source: 'manual' as const }];
     });
   }
 
@@ -141,6 +185,90 @@ export class PitStore {
             ? { ...f, start: to }
             : f,
       );
+    });
+  }
+
+  // ---- events and sessions ----
+
+  /** Puts a session on the pit wall. */
+  selectSession(id: string): void {
+    if (id === this.session().id) return;
+    this.sessionId.set(id);
+    // The scripted race opens part way through, where there is something to see.
+    this.nowMinute.set(id === MOCK_RACE.id ? MOCK_NOW_MINUTE : 0);
+    this.plans.set({});
+    this.savedToCar.set(new Set());
+  }
+
+  /** Adds an event or replaces one. A new event needs at least one session. */
+  saveEvent(event: RaceEvent): void {
+    this.events.update((events) =>
+      events.some((e) => e.id === event.id)
+        ? events.map((e) => (e.id === event.id ? event : e))
+        : [...events, event],
+    );
+    for (const s of event.sessions) this.syncStartStints(s, event.entries);
+  }
+
+  /** Removes an event with its sessions. The last event stays. */
+  deleteEvent(id: string): void {
+    if (this.events().length <= 1) return;
+    const showing = this.event().id === id;
+    this.events.update((events) => events.filter((e) => e.id !== id));
+    if (showing) this.selectSession(this.events()[0].sessions[0].id);
+  }
+
+  /** Adds a session to its event or replaces it. */
+  saveSession(session: Session): void {
+    const event = this.events().find((e) => e.id === session.eventId);
+    if (!event) return;
+    const sessions = event.sessions.some((s) => s.id === session.id)
+      ? event.sessions.map((s) => (s.id === session.id ? session : s))
+      : [...event.sessions, session];
+    this.saveEvent({ ...event, sessions: sessions.sort((a, b) => a.startsAt - b.startsAt) });
+  }
+
+  /** Removes a session. The last session of an event stays. */
+  deleteSession(session: Session): void {
+    const event = this.events().find((e) => e.id === session.eventId);
+    if (!event || event.sessions.length <= 1) return;
+    const sessions = event.sessions.filter((s) => s.id !== session.id);
+    const showing = this.session().id === session.id;
+    this.events.update((events) =>
+      events.map((e) => (e.id === event.id ? { ...event, sessions } : e)),
+    );
+    if (showing) this.selectSession(sessions[0].id);
+  }
+
+  /**
+   * Makes sure every car in a session has the stint it starts on, with the driver the
+   * session names. A stint that race data or the mock script put at the start is kept and
+   * only its driver is set.
+   */
+  private syncStartStints(session: Session, entries: EventEntry[]): void {
+    this.allStints.update((stints) => {
+      let out = stints;
+      for (const { carId } of entries) {
+        const id = `start-${session.id}-${carId}`;
+        const driverId = session.startingDriverIds[carId] ?? null;
+        const existing =
+          out.find((s) => s.id === id) ??
+          out.find((s) => s.carId === carId && s.start === session.startsAt);
+        out = existing
+          ? out.map((s) => (s === existing ? { ...s, start: session.startsAt, driverId } : s))
+          : [
+              ...out,
+              {
+                id,
+                carId,
+                driverId,
+                start: session.startsAt,
+                end: null,
+                source: 'manual' as const,
+              },
+            ];
+      }
+      return out;
     });
   }
 
@@ -213,7 +341,10 @@ export class PitStore {
     if (driverId !== null) {
       this.allStints.update((stints) => [
         ...stints.map((s) =>
-          s.carId === carId && s.start <= now && (s.end === null || s.end > now)
+          s.carId === carId &&
+          this.inSession(s.start) &&
+          s.start <= now &&
+          (s.end === null || s.end > now)
             ? { ...s, end: now }
             : s,
         ),
@@ -241,7 +372,7 @@ export class PitStore {
    */
   setDriverAtStop(stop: PitStop, driverId: string | null): void {
     this.allStints.update((stints) => {
-      const mine = stints.filter((s) => s.carId === stop.carId);
+      const mine = stints.filter((s) => s.carId === stop.carId && this.inSession(s.start));
       const started = mine.find((s) => s.start === stop.pitIn);
       const before = mine.find(
         (s) => s.start < stop.pitIn && (s.end === null || s.end >= stop.pitIn),

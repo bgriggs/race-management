@@ -21,6 +21,55 @@ export interface Race {
   durationMinutes: number;
 }
 
+/** Practice and qualifying come before a race, and their fills can calibrate the cars. */
+export type SessionKind = 'practice' | 'qualifying' | 'race';
+
+/**
+ * One on-track session of an event. An event can hold several races and any number of
+ * sessions before them. The pit wall shows one session at a time.
+ */
+export interface Session extends Race {
+  eventId: string;
+  kind: SessionKind;
+  /** Who is in each car when the session starts, by car id. Null when nobody has said. */
+  startingDriverIds: Record<string, string | null>;
+}
+
+/**
+ * How an event is tied to Red Mist timing. Either field can be set. The event id wins when
+ * both are. With only the organization, its live event is followed, which covers the time
+ * before the event id is known.
+ */
+export interface RedMistLink {
+  eventId: number | null;
+  organizationId: number | null;
+  /** Only for private events. Up to 6 characters. */
+  accessCode: string | null;
+}
+
+export interface RedMistOrganization {
+  id: number;
+  name: string;
+}
+
+/** A car taking part in an event, with the drivers sharing it there. */
+export interface EventEntry {
+  carId: string;
+  driverIds: string[];
+}
+
+/** A race weekend: where the team is, which cars and drivers it brought, and the sessions. */
+export interface RaceEvent {
+  id: string;
+  name: string;
+  /** IANA zone the session times are in, such as "America/Chicago". */
+  timeZone: string;
+  notes: string;
+  redMist: RedMistLink;
+  entries: EventEntry[];
+  sessions: Session[];
+}
+
 /**
  * `code` is a code 35 or a code 60. They are one flag here because they stretch the fuel
  * the same way.

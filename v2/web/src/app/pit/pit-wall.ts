@@ -12,6 +12,7 @@ import {
   PitStop,
   ProjectedStop,
   RangeSource,
+  Session,
 } from './models';
 import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
@@ -101,7 +102,7 @@ interface LogRow {
   selector: 'app-pit-wall',
   imports: [FormsModule, ModalDirective, TipDirective],
   templateUrl: './pit-wall.html',
-  styleUrl: './pit-wall.css',
+  styleUrls: ['./shared.css', './pit-wall.css'],
 })
 export class PitWall {
   protected readonly store = inject(PitStore);
@@ -119,12 +120,11 @@ export class PitWall {
   protected logDriver = '';
   protected logNote = '';
 
-  protected readonly hours = Array.from(
-    { length: Math.floor(this.store.race.durationMinutes / 60) + 1 },
-    (_, h) => ({
+  protected readonly hours = computed(() =>
+    Array.from({ length: Math.floor(this.store.race.durationMinutes / 60) + 1 }, (_, h) => ({
       left: (h * 60 * 100) / this.store.race.durationMinutes,
       label: `${h}:00`,
-    }),
+    })),
   );
 
   protected readonly nowLeft = computed(() => this.pct(this.store.now()));
@@ -397,6 +397,20 @@ export class PitWall {
 
   // ---- actions ----
 
+  /** A session in the picker, as its name and when it starts. */
+  protected sessionLabel(s: Session): string {
+    const starts = new Date(s.startsAt).toLocaleString([], {
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    return `${s.name} · ${starts}`;
+  }
+
+  protected selectSession(event: Event): void {
+    this.store.selectSession((event.target as HTMLSelectElement).value);
+  }
+
   protected setClock(event: Event): void {
     this.store.nowMinute.set(Number((event.target as HTMLInputElement).value));
   }
@@ -531,10 +545,9 @@ export class PitWall {
 
   /** After the flag: whether this car learned something worth keeping for next race. */
   protected canSaveToCar(s: CarStrategy): boolean {
-    return (
-      this.store.now() >= this.store.raceEnd &&
-      s.corrections.some((c) => c.target !== 'driverFuelFactor')
-    );
+    // A practice or qualifying session is there to calibrate, so it can be kept at any time.
+    const done = this.store.now() >= this.store.raceEnd || this.store.race.kind !== 'race';
+    return done && s.corrections.some((c) => c.target !== 'driverFuelFactor');
   }
 
   /** The default for a stop: the gallons a fill to full should take, marked as full. */

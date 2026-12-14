@@ -1,0 +1,237 @@
+<header class="top">
+  <div>
+    <h1>Events</h1>
+    <div class="k">Mock data, kept in the browser until there is a backend</div>
+  </div>
+  <button type="button" class="primary" (click)="editEvent(null)">Add event</button>
+</header>
+
+@for (e of store.events(); track e.id) {
+  <section class="event">
+    <div class="head">
+      <h2>{{ e.name }}</h2>
+      <button type="button" (click)="editEvent(e)">Edit event</button>
+    </div>
+    <dl>
+      <div>
+        <dt>Red Mist</dt>
+        <dd>{{ redMistLabel(e) }}</dd>
+      </div>
+      <div>
+        <dt>Time zone</dt>
+        <dd>{{ zoneLabel(e.timeZone) }}</dd>
+      </div>
+      <div>
+        <dt>Cars and drivers</dt>
+        <dd>
+          @for (line of entryLabel(e); track line) {
+            <span class="entry">{{ line }}</span>
+          }
+        </dd>
+      </div>
+      @if (e.notes) {
+        <div>
+          <dt>Notes</dt>
+          <dd>{{ e.notes }}</dd>
+        </div>
+      }
+    </dl>
+
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Session</th>
+          <th scope="col">Kind</th>
+          <th scope="col">Start</th>
+          <th scope="col">Length</th>
+          <th scope="col"><span class="sr">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of e.sessions; track s.id) {
+          <tr [class.showing]="s.id === store.session().id">
+            <th scope="row">
+              {{ s.name }}
+              @if (s.id === store.session().id) {
+                <span class="tag">on the pit wall</span>
+              }
+            </th>
+            <td>{{ kindLabel[s.kind] }}</td>
+            <td>{{ startLabel(s.startsAt) }}</td>
+            <td>{{ lengthLabel(s.durationMinutes) }}</td>
+            <td class="acts">
+              <button type="button" (click)="openOnPitWall(s)">Open on pit wall</button>
+              <button type="button" (click)="editSession(e, s)">Edit</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <button type="button" (click)="editSession(e, null)">Add session</button>
+  </section>
+}
+
+@if (eventDraft(); as d) {
+  <dialog appModal class="modal" aria-labelledby="event-title" (closed)="eventDraft.set(null)">
+    <header>
+      <h2 id="event-title">{{ d.id ? 'Edit event' : 'Add event' }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="eventDraft.set(null)">✕</button>
+    </header>
+    <form class="form" (ngSubmit)="saveEvent()">
+      <label>
+        <span class="k">Name</span>
+        <input type="text" name="name" maxlength="100" autofocus [(ngModel)]="d.name" />
+      </label>
+      <label>
+        <span class="k">Time zone of the session times</span>
+        <select name="tz" [(ngModel)]="d.timeZone">
+          @for (z of timeZones; track z.id) {
+            <option [value]="z.id">{{ z.label }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span class="k">Notes</span>
+        <textarea name="notes" rows="2" maxlength="500" [(ngModel)]="d.notes"></textarea>
+      </label>
+
+      <fieldset>
+        <legend>Red Mist timing</legend>
+        <label>
+          <span class="k">Event ID</span>
+          <input type="number" name="rmEvent" min="1" step="1" [(ngModel)]="d.redMistEventId" />
+          <small>When set, the event ID takes precedence over the organization.</small>
+        </label>
+        <label>
+          <span class="k">Organization</span>
+          <select name="rmOrg" [(ngModel)]="d.redMistOrganizationId">
+            <option value="">None</option>
+            @for (o of store.organizations; track o.id) {
+              <option [value]="'' + o.id">{{ o.name }}</option>
+            }
+          </select>
+          <small
+            >Use this while the event ID is not known yet. The organization's live event is
+            followed.</small
+          >
+        </label>
+        <label>
+          <span class="k">Access code</span>
+          <input
+            type="text"
+            name="rmCode"
+            class="short"
+            maxlength="6"
+            autocomplete="off"
+            [(ngModel)]="d.redMistAccessCode"
+          />
+          <small>Leave blank for public events. Up to 6 characters.</small>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cars and drivers</legend>
+        @for (c of d.cars; track c.car.id) {
+          <div class="car">
+            <label class="check">
+              <input type="checkbox" [name]="'car-' + c.car.id" [(ngModel)]="c.on" />
+              <b>#{{ c.car.number }}</b>
+            </label>
+            @if (c.on) {
+              <div class="drivers">
+                @for (x of c.drivers; track x.driver.id) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      [name]="'drv-' + c.car.id + '-' + x.driver.id"
+                      [(ngModel)]="x.on"
+                    />
+                    {{ x.driver.name }}
+                  </label>
+                }
+              </div>
+            }
+          </div>
+        }
+      </fieldset>
+
+      <footer>
+        @if (d.id && store.events().length > 1) {
+          <button type="button" class="danger" (click)="deleteEvent(d.id)">Delete event</button>
+        }
+        <button type="button" (click)="eventDraft.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!eventValid(d)">Save event</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (sessionDraft(); as d) {
+  <dialog appModal class="modal" aria-labelledby="session-title" (closed)="sessionDraft.set(null)">
+    <header>
+      <span class="k">{{ d.event.name }}</span>
+      <h2 id="session-title">{{ d.id ? 'Edit session' : 'Add session' }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="sessionDraft.set(null)">✕</button>
+    </header>
+    <form class="form" (ngSubmit)="saveSession()">
+      <label>
+        <span class="k">Kind</span>
+        <select name="kind" [ngModel]="d.kind" (ngModelChange)="setKind(d, $event)">
+          @for (k of kinds; track k) {
+            <option [value]="k">{{ kindLabel[k] }}</option>
+          }
+        </select>
+        @if (d.kind !== 'race') {
+          <small
+            >A fill to full in this session calibrates the car. Its corrected range and sensor
+            factors can be kept for the race.</small
+          >
+        }
+      </label>
+      <label>
+        <span class="k">Name</span>
+        <input type="text" name="name" maxlength="100" [(ngModel)]="d.name" />
+      </label>
+      <div class="pair">
+        <label>
+          <span class="k">Start</span>
+          <input type="datetime-local" name="start" [(ngModel)]="d.start" />
+        </label>
+        <label>
+          <span class="k">Length (hours)</span>
+          <input
+            type="number"
+            name="hours"
+            class="short"
+            min="0.05"
+            step="0.25"
+            [(ngModel)]="d.hours"
+          />
+        </label>
+      </div>
+
+      <fieldset>
+        <legend>Who starts in each car</legend>
+        @for (x of d.starting; track x.car.id) {
+          <label class="inline">
+            <b>#{{ x.car.number }}</b>
+            <select [name]="'start-' + x.car.id" [(ngModel)]="x.driverId">
+              <option value="">Not known yet</option>
+              @for (drv of x.drivers; track drv.id) {
+                <option [value]="drv.id">{{ drv.name }}</option>
+              }
+            </select>
+          </label>
+        }
+      </fieldset>
+
+      <footer>
+        @if (d.id && d.event.sessions.length > 1) {
+          <button type="button" class="danger" (click)="deleteSession(d)">Delete session</button>
+        }
+        <button type="button" (click)="sessionDraft.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!sessionValid(d)">Save session</button>
+      </footer>
+    </form>
+  </dialog>
+}

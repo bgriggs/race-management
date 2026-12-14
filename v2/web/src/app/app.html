@@ -2,6 +2,7 @@
   <span class="brand">Race Management</span>
   <nav>
     <a routerLink="/pit" routerLinkActive="active">Pit wall</a>
+    <a routerLink="/events" routerLinkActive="active">Events</a>
     <a routerLink="/races" routerLinkActive="active">Races</a>
     <a routerLink="/cars" routerLinkActive="active">Cars</a>
   </nav>
@@ -30,7 +31,10 @@
       <p class="error">Could not reach the server.</p>
     }
     @case (session.team() === null) {
-      <p>Your account ({{ session.me()?.email ?? 'no verified email' }}) is not on a team yet. Ask a team admin to add you.</p>
+      <p>
+        Your account ({{ session.me()?.email ?? 'no verified email' }}) is not on a team yet. Ask a
+        team admin to add you.
+      </p>
     }
     @default {
       <router-outlet />
