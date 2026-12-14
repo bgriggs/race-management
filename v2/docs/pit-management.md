@@ -67,6 +67,7 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - Adjust on the pit wall holds only what changes during a race: the planned pit time, the range override, the reserve, and the fuel channel order, on/off and factors. Tank size, full tank range, caution range factors and the assumed driver change time are changed in the Garage only. Adjust shows them as one line of text with a link to the Garage.
 - Each car's plan is worked out on its own. There is no warning when two cars are due in the pits at the same time. Not wanted for now.
 - The fuel in the pits is tracked for the event. The crew counts what is on hand, and records more as it arrives (`RaceEvent.pitFuel`). Fuel recorded at stops comes off it, in every session of the event, and a stop with no fuel recorded comes off as the fill to full the estimates assume. The pit wall header shows the gallons in the pits now and how much is spare after every car's remaining stops in the session on screen, or how much it is short, in red. The Pit fuel dialog shows the working, takes new entries and lists the log. A later count replaces the running figure, so the crew can correct drift by counting again. Later sessions of the event are not counted in the need: the warning is for the session on screen only, because more fuel can be fetched between races.
+- There is no export or print view of the race log for now. Getting it out of the app is decided once the backend keeps it.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions
