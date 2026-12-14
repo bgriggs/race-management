@@ -50,3 +50,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - A car's fuel settings (tank size, starting full-tank range, reserve, fuel sources with their order and factors, caution factors, the assume-a-driver-change time) live on the car and are reused every race. At the end of a race the corrected range and sensor factors are offered back as the car's new starting values. Driver fuel factors are not offered back, because they are relative to whoever shared the car in that race.
 - A stop that was recorded wrong is fixed by clicking it on the timeline, which reopens its form with gallons, full or splash, and driver editable. A stop the crew logged by hand can also be deleted. Stops from race data cannot be deleted.
 - Data entry happens in modal dialogs over the board, not inline in the car's row. That covers logging, recording and editing a stop, and Adjust.
+- A fuel jug is always 6 gallons, for every car. It is a fixed value, not a setting.
