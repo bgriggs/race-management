@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { assumeDriverChanged, calibrationFactors, computeStrategy, greenMinutes } from './engine';
+import {
+  assumeDriverChanged,
+  calibrationFactors,
+  computeStrategy,
+  driveTimes,
+  greenMinutes,
+} from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
 const MIN = 60_000;
@@ -286,5 +292,56 @@ describe('calibrationFactors', () => {
     expect(calibrationFactors(6, { ecu: 5 })).toEqual({ ecu: 1.2 });
     expect(calibrationFactors(6, { ecu: 0 })).toEqual({});
     expect(calibrationFactors(0, { ecu: 5 })).toEqual({});
+  });
+});
+
+describe('driveTimes', () => {
+  const stint = (driverId: string | null, from: number, to: number | null) => ({
+    id: `${from}`,
+    carId: 'c',
+    driverId,
+    start: from * MIN,
+    end: to === null ? null : to * MIN,
+    source: 'manual' as const,
+  });
+  const stop = (from: number, to: number) => ({
+    id: `p${from}`,
+    carId: 'c',
+    pitIn: from * MIN,
+    pitOut: to * MIN,
+    fuel: { gallons: 5, filledToFull: true },
+    reportedUsedGal: {},
+    source: 'manual' as const,
+  });
+
+  it('adds up time on track per driver, leaving out time in the box', () => {
+    const input: CarInput = {
+      car: { ...car, driverIds: ['a', 'b', 'never'] },
+      drivers: [],
+      // A drives 0 to 60, stays in through a stop at 30 to 32. B takes over at 60, with
+      // the change taking until 63. A is back in at 100.
+      stints: [stint('a', 0, 60), stint('b', 60, 100), stint('a', 100, null)],
+      stops: [stop(30, 32), stop(60, 63), stop(100, 101)],
+      telemetry: { receivedAt: null, usedSinceFillGal: {}, levelGal: null },
+      timing: { avgLapSeconds: null },
+      plan: { plannedPitAt: null, rangeOverride: null },
+    };
+    const [a, b, never] = driveTimes(input, 120 * MIN);
+    expect(a).toEqual({
+      driverId: 'a',
+      onTrackMs: (58 + 19) * MIN,
+      stints: 2,
+      longestMs: 58 * MIN,
+      inCar: true,
+    });
+    expect(b).toEqual({
+      driverId: 'b',
+      onTrackMs: 37 * MIN,
+      stints: 1,
+      longestMs: 37 * MIN,
+      inCar: false,
+    });
+    expect(never.stints).toBe(0);
+    expect(never.onTrackMs).toBe(0);
   });
 });

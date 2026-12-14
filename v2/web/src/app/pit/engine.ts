@@ -9,6 +9,7 @@ import {
   CarStrategy,
   CautionAdvice,
   Correction,
+  DriveTime,
   Driver,
   Flag,
   FlagPeriod,
@@ -279,6 +280,41 @@ const MIN_MINUTES_FOR_CORRECTION = 5;
  * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
  * exactly what was used.
  */
+/**
+ * Time on track for each driver of a car so far, in the order the car lists its drivers.
+ * Drivers who have not driven yet are included with zero, so it shows who is short of
+ * seat time. Time in the pit box is not counted for anyone.
+ */
+export function driveTimes(input: CarInput, now: Instant): DriveTime[] {
+  const stops = input.stops.filter((s) => s.pitIn <= now);
+  const totals = new Map<string | null, DriveTime>();
+  const row = (driverId: string | null) => {
+    let r = totals.get(driverId);
+    if (!r) {
+      r = { driverId, onTrackMs: 0, stints: 0, longestMs: 0, inCar: false };
+      totals.set(driverId, r);
+    }
+    return r;
+  };
+  for (const id of input.car.driverIds) row(id);
+  for (const stint of input.stints) {
+    if (stint.start > now) continue;
+    const end = Math.min(stint.end ?? now, now);
+    let ms = end - stint.start;
+    for (const stop of stops) {
+      const from = Math.max(stop.pitIn, stint.start);
+      const to = Math.min(stop.pitOut ?? now, end);
+      if (to > from) ms -= to - from;
+    }
+    const r = row(stint.driverId);
+    r.onTrackMs += Math.max(0, ms);
+    r.stints += 1;
+    r.longestMs = Math.max(r.longestMs, ms);
+    if (stint.end === null || stint.end > now) r.inCar = true;
+  }
+  return [...totals.values()];
+}
+
 /**
  * Channel factors from a known fill: the car used `gallonsAdded`, and each channel said it
  * used something else. 6 gallons in against an ECU reading of 5 gives the ECU 1.2.

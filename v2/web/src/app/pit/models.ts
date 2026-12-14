@@ -406,3 +406,16 @@ export interface CarStrategy {
   minutesShortOfSavingAStop: number | null;
   caution: CautionAdvice;
 }
+
+/** How much one driver has driven a car in a session. */
+export interface DriveTime {
+  /** Null for stints where nobody has said who was driving. */
+  driverId: string | null;
+  /** Time on track, which leaves out time the car sat in the pit box. */
+  onTrackMs: number;
+  /** Times the driver got in. Staying in through a fuel stop is still one stint. */
+  stints: number;
+  /** On-track time of the driver's longest stint. */
+  longestMs: number;
+  inCar: boolean;
+}

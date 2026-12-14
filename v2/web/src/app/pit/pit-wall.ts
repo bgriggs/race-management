@@ -15,7 +15,7 @@ import {
   RangeSource,
   Session,
 } from './models';
-import { calibrationFactors } from './engine';
+import { calibrationFactors, driveTimes } from './engine';
 import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
@@ -848,7 +848,11 @@ export class PitWall {
   }
 
   /** Every stop the car has made, in order, after a line for the start. */
-  private raceLog(input: CarInput): { rows: LogRow[]; summary: string } {
+  private raceLog(input: CarInput): {
+    rows: LogRow[];
+    summary: string;
+    drivers: { name: string; onTrack: string; stints: number; longest: string; inCar: boolean }[];
+  } {
     const name = (id: string | null | undefined) =>
       this.store.drivers().find((d) => d.id === id)?.name ?? 'Unknown';
     const start = this.store.race.startsAt;
@@ -897,6 +901,13 @@ export class PitWall {
     const n = stops.length;
     return {
       rows,
+      drivers: driveTimes(input, this.store.now()).map((d) => ({
+        name: d.driverId === null ? 'Unknown driver' : name(d.driverId),
+        onTrack: d.stints === 0 ? 'Not yet' : this.mins(d.onTrackMs / MIN),
+        stints: d.stints,
+        longest: d.stints === 0 ? '' : this.mins(d.longestMs / MIN),
+        inCar: d.inCar,
+      })),
       summary: `${n} ${n === 1 ? 'stop' : 'stops'}, ${this.gal(gallons)} gal recorded, ${this.timer(boxMs)} in the box`,
     };
   }

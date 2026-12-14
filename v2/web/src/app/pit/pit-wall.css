@@ -938,3 +938,21 @@ button.unrec {
 .tick {
   white-space: nowrap;
 }
+
+.log.drive {
+  width: auto;
+  align-self: flex-start;
+  margin-top: 0.6rem;
+}
+
+.log.drive caption {
+  padding-bottom: 0.2rem;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.log.drive th,
+.log.drive td {
+  padding-right: 1.5rem;
+}

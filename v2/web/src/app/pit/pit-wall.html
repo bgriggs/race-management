@@ -480,6 +480,34 @@
             }
           </tbody>
         </table>
+        <table class="log drive">
+          <caption>
+            Drive time
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Driver</th>
+              <th scope="col">On track</th>
+              <th scope="col">Stints</th>
+              <th scope="col">Longest stint</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (dt of log.drivers; track dt.name) {
+              <tr>
+                <th scope="row">
+                  {{ dt.name }}
+                  @if (dt.inCar) {
+                    <span class="tag">in the car</span>
+                  }
+                </th>
+                <td [class.missing]="dt.stints === 0">{{ dt.onTrack }}</td>
+                <td>{{ dt.stints }}</td>
+                <td>{{ dt.longest }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
         <footer>
           <span class="sum">{{ log.summary }}</span>
           <button type="button" class="primary" (click)="close()">Done</button>
