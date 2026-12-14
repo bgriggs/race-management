@@ -225,6 +225,12 @@ export interface PitStop {
    */
   reportedUsedGal: { flowMeter?: number; ecu?: number };
   source: EventSource;
+  /**
+   * Set once the crew has corrected the times of a stop that race data detected: the times
+   * race data gave. The crew's times win and stay, whatever race data sends afterward.
+   * These are kept so the crew can go back to them.
+   */
+  reportedTimes?: { pitIn: Instant; pitOut: Instant | null };
   /** Anything else the crew wants on record for the stop, such as a tire or oil. */
   note?: string;
 }

@@ -462,7 +462,12 @@
           <tbody>
             @for (r of log.rows; track r.at) {
               <tr>
-                <th scope="row">{{ r.clock }}</th>
+                <th scope="row">
+                  {{ r.clock }}
+                  @if (r.edited) {
+                    <span class="tag">edited</span>
+                  }
+                </th>
                 <td>{{ r.at }}</td>
                 <td>{{ r.ran }}</td>
                 <td>{{ r.box }}</td>
@@ -604,6 +609,18 @@
         </div>
         @if (time.problem) {
           <p class="problem">{{ time.problem }}</p>
+        }
+        @if (d.stop?.reportedTimes) {
+          <div class="edited">
+            <span class="tag">edited</span>
+            <span>{{ reportedLabel(d.stop!) }}</span>
+            <button type="button" (click)="useReportedTimes(car.id, d.stop!)">
+              Use {{ sourceName(d.stop!) }}'s time
+            </button>
+          </div>
+          @if (restoreProblem) {
+            <p class="problem">{{ restoreProblem }}</p>
+          }
         }
         <div class="field">
           <span class="k">Fuel</span>

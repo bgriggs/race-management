@@ -45,6 +45,35 @@ describe('PitStore sessions', () => {
     expect(car().stops[0].pitIn).toBe(moved.pitIn);
   });
 
+  it('keeps what race data said about an edited stop, and can go back to it', () => {
+    const store = new PitStore();
+    const MIN = 60_000;
+    const car = () => store.inputs()[0];
+    const stop = car().stops[0];
+    expect(stop.source).toBe('geofence');
+    expect(stop.reportedTimes).toBeUndefined();
+
+    store.moveStop(stop, stop.pitIn - 3 * MIN, stop.pitIn - MIN);
+    store.moveStop(car().stops[0], stop.pitIn - 2 * MIN, stop.pitIn);
+    expect(car().stops[0].reportedTimes).toEqual({ pitIn: stop.pitIn, pitOut: stop.pitOut });
+
+    expect(store.restoreStopTimes(car().stops[0])).toBe(true);
+    expect(car().stops[0].pitIn).toBe(stop.pitIn);
+    expect(car().stops[0].pitOut).toBe(stop.pitOut);
+    expect(car().stops[0].reportedTimes).toBeUndefined();
+    expect(car().stints[1].start).toBe(stop.pitIn);
+  });
+
+  it('does not mark a stop the crew logged as edited', () => {
+    const store = new PitStore();
+    store.selectSession('practice-1');
+    store.nowMinute.set(30);
+    store.logStop('car-42', { gallons: 3, filledToFull: true }, null);
+    const stop = store.inputs()[0].stops[0];
+    store.moveStop(stop, stop.pitIn - 5 * 60_000, stop.pitIn - 4 * 60_000);
+    expect(store.inputs()[0].stops[0].reportedTimes).toBeUndefined();
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');

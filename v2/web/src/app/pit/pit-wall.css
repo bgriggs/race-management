@@ -956,3 +956,15 @@ button.unrec {
 .log.drive td {
   padding-right: 1.5rem;
 }
+
+.edited {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--ink-2);
+}
+
+.edited button {
+  padding: 0.1rem 0.5rem;
+}

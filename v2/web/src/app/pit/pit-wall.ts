@@ -100,6 +100,8 @@ interface LogRow {
   driver: string;
   note: string;
   stop?: PitStop;
+  /** The crew corrected the times race data gave. */
+  edited?: boolean;
 }
 
 @Component({
@@ -130,6 +132,8 @@ export class PitWall {
   protected logBoxSec: number | null = 0;
   /** The time fields as the dialog opened, so an untouched stop is never refused. */
   private logTimeWas = '';
+  /** Why an edited stop could not go back to the times race data gave it. */
+  protected restoreProblem = '';
   // The green flag dialog: the time of day, as a time input holds it.
   protected readonly greenOpen = signal(false);
   protected greenAt = '';
@@ -210,12 +214,15 @@ export class PitWall {
 
       const fuelBar = (w: FuelWindow, end: Instant, tip: string): Bar => {
         const stop = input.stops.find((st) => st.id === w.stopId);
-        const note = stop?.note ? ` Note: ${stop.note}.` : '';
+        const note =
+          (stop?.reportedTimes
+            ? ` Time edited by the crew, ${this.sourceName(stop)} had ${this.clock(stop.reportedTimes.pitIn)}.`
+            : '') + (stop?.note ? ` Note: ${stop.note}.` : '');
         return {
           ...this.bar(
             w.start,
             end,
-            this.fillLabel(w) + (note ? ' ✎' : ''),
+            this.fillLabel(w) + (stop?.note ? ' ✎' : ''),
             stop ? `${tip}${note} Click to edit.` : tip,
           ),
           stop,
@@ -338,6 +345,32 @@ export class PitWall {
 
   private timeKey(): string {
     return `${this.logAt.trim()}|${this.logBoxMin ?? 0}|${this.logBoxSec ?? 0}`;
+  }
+
+  /** Where a detected stop's times came from, for a sentence. */
+  protected sourceName(stop: PitStop): string {
+    return stop.source === 'geofence' ? 'the geofence' : 'timing';
+  }
+
+  /** What race data said about a stop the crew has since corrected. */
+  protected reportedLabel(stop: PitStop): string {
+    const r = stop.reportedTimes!;
+    const box = r.pitOut === null ? '' : `, ${this.timer(r.pitOut - r.pitIn)} in the box`;
+    const name = this.sourceName(stop);
+    return `${name[0].toUpperCase()}${name.slice(1)} had ${this.clockExact(r.pitIn)}${box}.`;
+  }
+
+  /** Puts the stop in the dialog back on the times race data gave it. */
+  protected useReportedTimes(carId: string, stop: PitStop): void {
+    if (!this.store.restoreStopTimes(stop)) {
+      this.restoreProblem = 'Those times no longer fit between the stops around it.';
+      return;
+    }
+    const fresh = this.store
+      .inputs()
+      .find((i) => i.car.id === carId)
+      ?.stops.find((st) => st.id === stop.id);
+    if (fresh) this.open(carId, 'log', fresh);
   }
 
   protected openGreen(): void {
@@ -609,6 +642,7 @@ export class PitWall {
       this.fullTank(carId);
     }
     this.logNote = stop?.note ?? '';
+    this.restoreProblem = '';
     this.logAt = this.timeInput(stop?.pitIn ?? this.store.now());
     const boxSec = stop?.pitOut ? Math.round((stop.pitOut - stop.pitIn) / 1000) : 0;
     this.logBoxMin = Math.floor(boxSec / 60);
@@ -893,6 +927,7 @@ export class PitWall {
           : `${name(before?.driverId)} stays in`,
         note: stop.note ?? '',
         stop,
+        edited: !!stop.reportedTimes,
       });
       onTrackFrom = stop.pitOut ?? stop.pitIn;
       gallons += stop.fuel?.gallons ?? 0;

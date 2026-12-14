@@ -529,8 +529,12 @@ export class PitStore {
     const was = stored.pitIn;
     // A car still in the box keeps its time out, unless the new time in passes it.
     const out = pitOut ?? (stored.pitOut !== null && stored.pitOut < pitIn ? pitIn : stored.pitOut);
+    // The first correction of a detected stop keeps what race data said.
+    const reportedTimes =
+      stored.reportedTimes ??
+      (stored.source === 'manual' ? undefined : { pitIn: stored.pitIn, pitOut: stored.pitOut });
     this.allStops.update((stops) =>
-      stops.map((s) => (s.id === stop.id ? { ...s, pitIn, pitOut: out } : s)),
+      stops.map((s) => (s.id === stop.id ? { ...s, pitIn, pitOut: out, reportedTimes } : s)),
     );
     this.allStints.update((stints) =>
       stints.map((s) =>
@@ -542,6 +546,19 @@ export class PitStore {
               ? { ...s, end: pitIn }
               : s,
       ),
+    );
+    return true;
+  }
+
+  /**
+   * Puts an edited stop back on the times race data gave it. Returns false, changing
+   * nothing, when those times no longer fit between the stops around it.
+   */
+  restoreStopTimes(stop: PitStop): boolean {
+    const reported = this.allStops().find((s) => s.id === stop.id)?.reportedTimes;
+    if (!reported || !this.moveStop(stop, reported.pitIn, reported.pitOut)) return false;
+    this.allStops.update((stops) =>
+      stops.map((s) => (s.id === stop.id ? { ...s, reportedTimes: undefined } : s)),
     );
     return true;
   }
