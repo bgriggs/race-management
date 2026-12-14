@@ -117,12 +117,27 @@
       </div>
 
       <div class="range">
-        <span class="big">{{ round(a.minutes.expected) }}</span>
-        <span class="unit">min range</span>
-        @if (s.fuelAssumed) {
-          <span class="tag assumed">assumed full</span>
+        @if (s.pitBy === null) {
+          <span class="big word">No stop needed</span>
+        } @else if (minutesUntil(s.pitBy) < 0.5) {
+          <span class="big word">Pit now</span>
+        } @else {
+          <span class="unit">{{ s.pitByReason === 'planned' ? 'Planned pit in' : 'Pit in' }}</span>
+          <span class="big">{{ mins(minutesUntil(s.pitBy)).replace(' min', '') }}</span>
+          @if (minutesUntil(s.pitBy) < 59.5) {
+            <span class="unit">min</span>
+          }
         }
-        <span class="spread">{{ round(a.minutes.min) }} to {{ round(a.minutes.max) }}</span>
+        @if (s.pitBy !== null) {
+          <span class="unit">{{ clock(s.pitBy) }}</span>
+        }
+        <span class="laps">
+          Range {{ round(a.minutes.expected) }} min ({{ round(a.minutes.min) }} to
+          {{ round(a.minutes.max) }})
+          @if (s.fuelAssumed) {
+            <span class="tag assumed">assumed full</span>
+          }
+        </span>
         @if (a.laps; as laps) {
           <span class="laps"
             >about {{ laps.expected }} laps ({{ laps.min }} to {{ laps.max }})</span

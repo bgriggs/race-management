@@ -762,3 +762,10 @@ button.unrec {
   color: var(--ink-2);
   font-size: 0.7rem;
 }
+
+.range .big.word {
+  font-size: 1.6rem;
+}
+.range .laps .tag {
+  margin-left: 0.3rem;
+}
