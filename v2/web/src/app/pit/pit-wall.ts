@@ -123,6 +123,12 @@ export class PitWall {
   protected logFull = false;
   protected logDriver = '';
   protected logNote = '';
+  // When the stop happened: race time as h:mm or h:mm:ss, and how long the car sat.
+  protected logAt = '';
+  protected logBoxMin: number | null = 0;
+  protected logBoxSec: number | null = 0;
+  /** The time fields as the dialog opened, so an untouched stop is never refused. */
+  private logTimeWas = '';
   // The pre-race calibration form.
   protected calGallons: number | null = null;
   protected calReadings: Record<FuelUsedChannel, number | null> = { flowMeter: null, ecu: null };
@@ -301,6 +307,66 @@ export class PitWall {
     return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
   }
 
+  /** Race time to the second, for typing: 1:38, or 1:38:20 when it is not on the minute. */
+  private raceTime(t: Instant): string {
+    const sec = Math.max(0, Math.round((t - this.store.race.startsAt) / 1000));
+    const hm = `${Math.floor(sec / 3600)}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}`;
+    return sec % 60 === 0 ? hm : `${hm}:${String(sec % 60).padStart(2, '0')}`;
+  }
+
+  private timeKey(): string {
+    return `${this.logAt.trim()}|${this.logBoxMin ?? 0}|${this.logBoxSec ?? 0}`;
+  }
+
+  /**
+   * The stop form's times, checked against the stops around it. `pitOut` is null for a car
+   * still in the box. `problem` says why the times cannot be saved.
+   */
+  protected stopTime(
+    carId: string,
+    stop: PitStop | undefined,
+  ): {
+    pitIn: Instant;
+    pitOut: Instant | null;
+    clock: string;
+    changed: boolean;
+    problem: string | null;
+  } {
+    const changed = this.timeKey() !== this.logTimeWas;
+    const inBox = !!stop && stop.pitOut === null;
+    const m = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(this.logAt.trim());
+    const fail = (problem: string) => ({ pitIn: 0, pitOut: null, clock: '', changed, problem });
+    if (!m) return fail('Type the race time as h:mm, such as 1:38.');
+    const pitIn =
+      this.store.race.startsAt +
+      (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) * 1000;
+    const box = ((this.logBoxMin ?? 0) * 60 + (this.logBoxSec ?? 0)) * 1000;
+    const pitOut = inBox ? null : pitIn + box;
+    const ok = { pitIn, pitOut, clock: this.clock(pitIn), changed, problem: null };
+    // A stop nobody touched is saved as it is.
+    if (stop && !changed) return ok;
+    if (!(box >= 0)) return { ...ok, problem: 'Time in the box cannot be negative.' };
+    const { earliest, latest, previous, next } = this.store.stopBounds(carId, stop ?? null);
+    if (pitIn <= earliest) {
+      return {
+        ...ok,
+        problem: previous
+          ? `The stop before this one ended at ${this.raceTime(earliest)}.`
+          : 'A stop has to be after the start.',
+      };
+    }
+    if (pitIn > this.store.now()) return { ...ok, problem: 'That time is still ahead.' };
+    if ((pitOut ?? pitIn) > latest) {
+      return {
+        ...ok,
+        problem: next
+          ? `That runs into the next stop, at ${this.raceTime(next.pitIn)}.`
+          : 'That has the car leaving after now.',
+      };
+    }
+    return ok;
+  }
+
   /** A running time in the box, as minutes:seconds. */
   private timer(ms: number): string {
     const sec = Math.max(0, Math.round(ms / 1000));
@@ -447,6 +513,11 @@ export class PitWall {
       this.fullTank(carId);
     }
     this.logNote = stop?.note ?? '';
+    this.logAt = this.raceTime(stop?.pitIn ?? this.store.now());
+    const boxSec = stop?.pitOut ? Math.round((stop.pitOut - stop.pitIn) / 1000) : 0;
+    this.logBoxMin = Math.floor(boxSec / 60);
+    this.logBoxSec = boxSec % 60;
+    this.logTimeWas = this.timeKey();
     // '' is "same driver" for a new stop, and "nobody has said who" for an existing one.
     const started = this.stintFrom(carId, stop);
     this.logDriver = !stop ? '' : !started ? 'same' : (started.driverId ?? '');
@@ -658,13 +729,24 @@ export class PitWall {
     const fuel = { gallons, filledToFull: gallons > 0 && this.logFull };
     const stop = this.panel()?.stop;
     const note = this.logNote.trim() || undefined;
+    const time = this.stopTime(carId, stop);
+    if (time.problem) return;
     if (stop) {
       this.store.recordFuel(stop.id, fuel, note);
       // '' leaves an unknown driver unknown, 'same' undoes a driver change.
       if (this.logDriver === 'same') this.store.setDriverAtStop(stop, null);
       else if (this.logDriver) this.store.setDriverAtStop(stop, this.logDriver);
+      // Last, so the driver change above is found at the old time and moves with the stop.
+      if (time.changed) this.store.moveStop(stop, time.pitIn, time.pitOut);
     } else {
-      this.store.logStop(carId, fuel, this.logDriver || null, note);
+      this.store.logStop(
+        carId,
+        fuel,
+        this.logDriver || null,
+        note,
+        time.pitIn,
+        time.pitOut ?? time.pitIn,
+      );
     }
     this.panel.set(null);
   }

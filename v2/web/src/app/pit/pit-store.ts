@@ -383,9 +383,16 @@ export class PitStore {
   }
 
   /** Records a pit stop at the current mock time. `driverId` null means the driver stayed in. */
-  logStop(carId: string, fuel: FuelAdded, driverId: string | null, note?: string): void {
+  logStop(
+    carId: string,
+    fuel: FuelAdded,
+    driverId: string | null,
+    note?: string,
+    pitIn: Instant = this.now(),
+    pitOut: Instant = pitIn,
+  ): void {
     const now = this.now();
-    const id = `${carId}-${now}`;
+    const id = `${carId}-${pitIn}`;
     // Keep what the sensors had counted on the way in, if the car is still talking to us.
     const input = this.inputs().find((i) => i.car.id === carId);
     const tel = input?.telemetry;
@@ -400,8 +407,8 @@ export class PitStore {
       {
         id: `p-${id}`,
         carId,
-        pitIn: now,
-        pitOut: now,
+        pitIn,
+        pitOut,
         fuel,
         reportedUsedGal,
         source: 'manual',
@@ -413,16 +420,74 @@ export class PitStore {
         ...stints.map((s) =>
           s.carId === carId &&
           this.inSession(s.start) &&
-          s.start <= now &&
-          (s.end === null || s.end > now)
-            ? { ...s, end: now }
+          s.start <= pitIn &&
+          (s.end === null || s.end > pitIn)
+            ? { ...s, end: pitIn }
             : s,
         ),
-        { id: `s-${id}`, carId, driverId, start: now, end: null, source: 'manual' as const },
+        { id: `s-${id}`, carId, driverId, start: pitIn, end: null, source: 'manual' as const },
       ]);
     }
     // A stop makes the earlier plan for this car moot.
     this.patchPlan(carId, { plannedPitAt: null, rangeOverride: null });
+  }
+
+  /**
+   * Where a stop's times may sit: after the stop before it ended, or the session start, and
+   * no later than the stop after it, or now. `stop` null asks for a new stop, which goes
+   * after the car's last one.
+   */
+  stopBounds(
+    carId: string,
+    stop: PitStop | null,
+  ): { earliest: Instant; latest: Instant; previous: PitStop | null; next: PitStop | null } {
+    const now = this.now();
+    const others = this.allStops()
+      .filter(
+        (s) => s.carId === carId && s.id !== stop?.id && this.inSession(s.pitIn) && s.pitIn <= now,
+      )
+      .sort((a, b) => a.pitIn - b.pitIn);
+    const at = stop?.pitIn ?? Infinity;
+    const before = others.filter((s) => s.pitIn < at);
+    const previous = before[before.length - 1] ?? null;
+    const next = others.find((s) => s.pitIn > at) ?? null;
+    return {
+      earliest: previous ? (previous.pitOut ?? previous.pitIn) : this.race.startsAt,
+      latest: next ? next.pitIn : now,
+      previous,
+      next,
+    };
+  }
+
+  /**
+   * Moves a stop to the times it really happened. The driver change made at the stop moves
+   * with it. `pitOut` null leaves the time out alone, for a car still in the box. Returns
+   * false, changing nothing, when the times do not fit between the stops around it.
+   */
+  moveStop(stop: PitStop, pitIn: Instant, pitOut: Instant | null): boolean {
+    const stored = this.allStops().find((s) => s.id === stop.id);
+    if (!stored) return false;
+    const { earliest, latest } = this.stopBounds(stop.carId, stored);
+    if (!(pitIn > earliest && pitIn <= latest)) return false;
+    if (pitOut !== null && !(pitOut >= pitIn && pitOut <= latest)) return false;
+    const was = stored.pitIn;
+    // A car still in the box keeps its time out, unless the new time in passes it.
+    const out = pitOut ?? (stored.pitOut !== null && stored.pitOut < pitIn ? pitIn : stored.pitOut);
+    this.allStops.update((stops) =>
+      stops.map((s) => (s.id === stop.id ? { ...s, pitIn, pitOut: out } : s)),
+    );
+    this.allStints.update((stints) =>
+      stints.map((s) =>
+        s.carId !== stop.carId
+          ? s
+          : s.start === was
+            ? { ...s, start: pitIn }
+            : s.end === was
+              ? { ...s, end: pitIn }
+              : s,
+      ),
+    );
+    return true;
   }
 
   /** Records the fuel for a detected stop, or corrects the fuel on any stop. */

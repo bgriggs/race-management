@@ -529,7 +529,46 @@
         </footer>
       </form>
     } @else if (d.mode !== 'adjust') {
+      @let time = stopTime(car.id, d.stop);
       <form class="panel" (ngSubmit)="saveStop(car.id)">
+        <div class="field">
+          <label class="k" for="stop-at">Pit in</label>
+          <input
+            id="stop-at"
+            type="text"
+            name="at"
+            class="at"
+            inputmode="numeric"
+            autocomplete="off"
+            [(ngModel)]="logAt"
+          />
+          <span class="aside">race time{{ time.clock ? ' · ' + time.clock : '' }}</span>
+        </div>
+        <div class="field">
+          <span class="k">In box</span>
+          @if (d.stop && d.stop.pitOut === null) {
+            <span class="aside">Still in the box</span>
+          } @else {
+            <label
+              ><input type="number" name="boxMin" class="at" min="0" [(ngModel)]="logBoxMin" />
+              min</label
+            >
+            <label
+              ><input
+                type="number"
+                name="boxSec"
+                class="at"
+                min="0"
+                max="59"
+                [(ngModel)]="logBoxSec"
+              />
+              s</label
+            >
+          }
+        </div>
+        @if (time.problem) {
+          <p class="problem">{{ time.problem }}</p>
+        }
         <div class="field">
           <span class="k">Fuel</span>
           <label class="switch">
@@ -598,7 +637,11 @@
             <button type="button" class="danger" (click)="deleteStop(d.stop!)">Delete stop</button>
           }
           <button type="button" (click)="close()">Cancel</button>
-          <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="logGallons === null || logGallons < 0 || !!time.problem"
+          >
             {{ d.save }}
           </button>
         </footer>

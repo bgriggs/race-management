@@ -900,3 +900,16 @@ button.unrec {
 .actions button {
   white-space: nowrap;
 }
+
+.field .at {
+  width: 4.5rem;
+}
+
+.field .aside {
+  color: var(--ink-2);
+}
+
+.problem {
+  margin: 0;
+  color: #e6b34a;
+}

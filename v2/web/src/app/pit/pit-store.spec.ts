@@ -23,6 +23,50 @@ describe('PitStore sessions', () => {
     expect(store.flags()).toHaveLength(0);
   });
 
+  it('moves a stop and the driver change made at it, but not across another stop', () => {
+    const store = new PitStore();
+    const MIN = 60_000;
+    const start = store.race.startsAt;
+    const car = () => store.inputs()[0];
+    const stop = car().stops[0];
+    const next = car().stops[1];
+    const inAt = (stop.pitIn - start) / MIN;
+    expect(car().stints[1].start).toBe(stop.pitIn);
+
+    expect(store.moveStop(stop, start + (inAt - 3) * MIN, start + (inAt - 1) * MIN)).toBe(true);
+    const moved = car().stops[0];
+    expect(moved.pitIn).toBe(start + (inAt - 3) * MIN);
+    expect(moved.pitOut).toBe(start + (inAt - 1) * MIN);
+    expect(car().stints[0].end).toBe(moved.pitIn);
+    expect(car().stints[1].start).toBe(moved.pitIn);
+
+    expect(store.moveStop(moved, next.pitIn + MIN, next.pitIn + 2 * MIN)).toBe(false);
+    expect(store.moveStop(moved, start, start + MIN)).toBe(false);
+    expect(car().stops[0].pitIn).toBe(moved.pitIn);
+  });
+
+  it('logs a stop at an earlier time than now', () => {
+    const store = new PitStore();
+    store.selectSession('practice-1');
+    store.nowMinute.set(30);
+    const at = store.race.startsAt + 22 * 60_000;
+    store.logStop(
+      'car-42',
+      { gallons: 3, filledToFull: true },
+      'd-sam',
+      undefined,
+      at,
+      at + 90_000,
+    );
+    const input = store.inputs()[0];
+    expect(input.stops[0].pitIn).toBe(at);
+    expect(input.stops[0].pitOut).toBe(at + 90_000);
+    expect(input.stints.map((s) => [s.driverId, s.start])).toEqual([
+      ['d-brian', store.race.startsAt],
+      ['d-sam', at],
+    ]);
+  });
+
   it('keeps a stop logged in practice out of the race', () => {
     const store = new PitStore();
     store.selectSession('practice-1');
