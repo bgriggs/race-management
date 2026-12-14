@@ -1,0 +1,399 @@
+<header class="top">
+  <div>
+    <h1>Pit wall</h1>
+    <div class="sub">{{ store.race.name }} · mock data</div>
+  </div>
+  <div class="stat">
+    <span class="k">Elapsed</span>
+    <span class="v">{{ elapsed(store.now()) }}</span>
+  </div>
+  <div class="stat">
+    <span class="k">Remaining</span>
+    <span class="v">{{ mins(remainingMinutes()) }}</span>
+  </div>
+  <div class="stat">
+    <span class="k">Track</span>
+    <span class="v flag-chip" [attr.data-flag]="store.flag()"
+      ><i></i>{{ flagLabel[store.flag()] }}</span
+    >
+  </div>
+  <label class="scrub">
+    <span class="k">Mock clock: drag to move through the race</span>
+    <input
+      type="range"
+      min="0"
+      [max]="store.race.durationMinutes"
+      step="1"
+      [value]="store.nowMinute()"
+      (input)="setClock($event)"
+    />
+  </label>
+</header>
+
+<ul class="legend" aria-label="Legend">
+  <li><i class="sw fuel-used"></i>Fuel window so far</li>
+  <li><i class="sw fuel-left"></i>Fuel left (expected)</li>
+  <li><i class="sw fuel-spread"></i>Low to high estimate</li>
+  <li><i class="sw planned"></i>Projected stop and what it covers</li>
+  <li><i class="sw caution"></i>Caution stop is free</li>
+  <li><i class="sw pit-by"></i>Pit by</li>
+</ul>
+
+<div class="board">
+  <!-- Shared time axis with the flag history -->
+  <div class="info axis-info"></div>
+  <div class="lanes axis-lanes"><span>Flags</span></div>
+  <div class="tl axis">
+    @for (h of hours; track h.label) {
+      <span class="tick" [style.left.%]="h.left">{{ h.label }}</span>
+    }
+    <div class="lane flags">
+      @for (f of flagBars(); track f.left) {
+        <div
+          class="bar flag"
+          [attr.data-flag]="f.flag"
+          [style.left.%]="f.left"
+          [style.width.%]="f.width"
+          [appTip]="f.tip"
+        >
+          <span>{{ f.short }}</span>
+        </div>
+      }
+    </div>
+    <div class="now" [style.left.%]="nowLeft()"><span>now</span></div>
+  </div>
+
+  @for (row of rows(); track row.input.car.id) {
+    @let car = row.input.car;
+    @let s = row.s;
+    @let a = s.active;
+
+    <section class="info">
+      <div class="car-head">
+        <span class="num">{{ car.number }}</span>
+        <span class="who">
+          {{ row.driver }}
+          @if (row.stintMinutes !== null) {
+            <small>stint {{ mins(row.stintMinutes) }}</small>
+          }
+        </span>
+      </div>
+
+      <div class="range">
+        <span class="big">{{ round(a.minutes.expected) }}</span>
+        <span class="unit">min range</span>
+        <span class="spread">{{ round(a.minutes.min) }} to {{ round(a.minutes.max) }}</span>
+        @if (a.laps; as laps) {
+          <span class="laps"
+            >about {{ laps.expected }} laps ({{ laps.min }} to {{ laps.max }})</span
+          >
+        }
+      </div>
+
+      <ol class="sources" aria-label="Range sources in priority order">
+        @for (e of s.estimates; track e.source) {
+          <li [class.active]="e === a" [class.off]="!e.available">
+            <span>{{ sourceLabel[e.source] }}</span>
+            <span>{{
+              e.available ? round(e.minutes.expected) + ' min' : e.unavailableReason
+            }}</span>
+            @if (e === a) {
+              <em>in use</em>
+            }
+          </li>
+        }
+      </ol>
+
+      @if (s.warning) {
+        <p class="warning">⚠ {{ s.warning }}</p>
+      }
+
+      <div class="actions">
+        <button type="button" [class.on]="isOpen(car.id, 'log')" (click)="toggle(car.id, 'log')">
+          Log stop
+        </button>
+        <button
+          type="button"
+          [class.on]="isOpen(car.id, 'adjust')"
+          (click)="toggle(car.id, 'adjust')"
+        >
+          Adjust
+        </button>
+      </div>
+
+      @if (isOpen(car.id, 'log')) {
+        <form class="panel" (ngSubmit)="saveStop(car.id)">
+          <div class="field">
+            <span class="k">Fuel</span>
+            <div class="seg">
+              <button type="button" [class.on]="logFuel === 'none'" (click)="logFuel = 'none'">
+                None
+              </button>
+              <button type="button" [class.on]="logFuel === 'full'" (click)="logFuel = 'full'">
+                Full
+              </button>
+              <button
+                type="button"
+                [class.on]="logFuel === 'partial' && logGallons === store.jugSizeGal"
+                (click)="jugs(1)"
+              >
+                1 jug
+              </button>
+              <button
+                type="button"
+                [class.on]="logFuel === 'partial' && logGallons === 2 * store.jugSizeGal"
+                (click)="jugs(2)"
+              >
+                2 jugs
+              </button>
+            </div>
+            @if (logFuel === 'partial') {
+              <label
+                ><input type="number" name="gal" min="0.5" step="0.5" [(ngModel)]="logGallons" />
+                gal</label
+              >
+            }
+          </div>
+          <label class="field">
+            <span class="k">Driver</span>
+            <select name="driver" [(ngModel)]="logDriver">
+              <option value="">Same driver ({{ row.driver }})</option>
+              @for (id of car.driverIds; track id) {
+                @for (d of store.drivers; track d.id) {
+                  @if (d.id === id) {
+                    <option [value]="d.id">{{ d.name }}</option>
+                  }
+                }
+              }
+            </select>
+          </label>
+          <button type="submit" class="primary">Save stop at {{ elapsed(store.now()) }}</button>
+        </form>
+      }
+
+      @if (isOpen(car.id, 'adjust')) {
+        <div class="panel">
+          <div class="field">
+            <span class="k">Pit time</span>
+            <label
+              >in
+              <input type="number" min="1" [(ngModel)]="pitInMinutes" [name]="'pit-' + car.id" />
+              min</label
+            >
+            <button type="button" (click)="setPlannedPit(car.id)">Set</button>
+            @if (store.planFor(car.id).plannedPitAt; as planned) {
+              <button type="button" (click)="store.setPlannedPit(car.id, null)">
+                Clear ({{ elapsed(planned) }})
+              </button>
+            }
+          </div>
+          <div class="field">
+            <span class="k">Range</span>
+            <label
+              ><input type="number" min="1" [(ngModel)]="rangeMinutes" [name]="'range-' + car.id" />
+              min from now</label
+            >
+            <button type="button" (click)="setRange(car.id)">Set</button>
+            @if (store.planFor(car.id).rangeOverride) {
+              <button type="button" (click)="store.setRangeOverride(car.id, null)">Clear</button>
+            }
+          </div>
+          <div class="field col">
+            <span class="k">Fuel source priority</span>
+            @for (src of car.fuel.sources; track src.kind; let i = $index) {
+              <div class="src">
+                <button
+                  type="button"
+                  aria-label="Move up"
+                  [disabled]="i === 0"
+                  (click)="store.moveSource(car.id, i, -1)"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  aria-label="Move down"
+                  [disabled]="i === car.fuel.sources.length - 1"
+                  (click)="store.moveSource(car.id, i, 1)"
+                >
+                  ▼
+                </button>
+                <label class="grow">
+                  <input
+                    type="checkbox"
+                    [checked]="src.enabled"
+                    [disabled]="src.kind === 'time'"
+                    (change)="store.toggleSource(car.id, i)"
+                  />
+                  {{ sourceLabel[src.kind] }}
+                </label>
+                @if (src.kind === 'flowMeter' || src.kind === 'ecu') {
+                  <label
+                    >×
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.5"
+                      max="1.5"
+                      [value]="src.adjustmentFactor"
+                      (change)="setAdjustment(car.id, i, $event)"
+                  /></label>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <div class="lanes"><span>Driver</span><span>Fuel</span><span>Plan</span></div>
+
+    <div class="tl">
+      @for (h of hours; track h.label) {
+        <i class="grid" [style.left.%]="h.left"></i>
+      }
+
+      <div class="plot">
+        <div class="lane">
+          @for (b of row.stintBars; track b.left) {
+            <div
+              class="bar stint"
+              [style.left.%]="b.left"
+              [style.width.%]="b.width"
+              [style.background]="b.color"
+              [appTip]="b.tip"
+            >
+              <span>{{ b.label }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="lane">
+          @for (b of row.fuelPast; track b.left) {
+            <div
+              class="bar fuel-past"
+              [style.left.%]="b.left"
+              [style.width.%]="b.width"
+              [appTip]="b.tip"
+            >
+              <span>{{ b.label }}</span>
+            </div>
+          }
+          <div
+            class="bar fuel-used"
+            [style.left.%]="row.fuelUsed.left"
+            [style.width.%]="row.fuelUsed.width"
+            [appTip]="row.fuelUsed.tip"
+          >
+            <span>{{ row.fuelUsed.label }}</span>
+          </div>
+          <div
+            class="bar fuel-left"
+            [style.left.%]="row.fuelLeft.left"
+            [style.width.%]="row.fuelLeft.width"
+            [appTip]="row.fuelLeft.tip"
+          >
+            <span>{{ row.fuelLeft.label }}</span>
+          </div>
+          <div
+            class="bar fuel-spread"
+            [style.left.%]="row.fuelSpread.left"
+            [style.width.%]="row.fuelSpread.width"
+            [appTip]="row.fuelSpread.tip"
+          ></div>
+        </div>
+
+        <div class="lane">
+          @if (row.cautionWindow; as c) {
+            <div
+              class="bar caution"
+              [style.left.%]="c.left"
+              [style.width.%]="c.width"
+              [appTip]="c.tip"
+            >
+              <span>{{ c.label }}</span>
+            </div>
+          }
+          @for (b of row.planned; track b.left) {
+            <div
+              class="bar planned"
+              [style.left.%]="b.left"
+              [style.width.%]="b.width"
+              [appTip]="b.tip"
+            >
+              <span>{{ b.label }}</span>
+            </div>
+          }
+        </div>
+
+        @if (row.pitBy; as p) {
+          <div class="pit-by" [class.planned]="s.pitByReason === 'planned'" [style.left.%]="p.left">
+            <span
+              >{{ s.pitByReason === 'planned' ? 'Planned' : 'Pit by' }}
+              {{ elapsed(s.pitBy!) }}</span
+            >
+          </div>
+        }
+        <div class="now" [style.left.%]="nowLeft()"></div>
+      </div>
+
+      <dl class="facts">
+        <div>
+          <dt>Pit by</dt>
+          <dd>
+            @if (s.pitBy !== null) {
+              <b>{{ elapsed(s.pitBy) }}</b> in {{ mins(minutesUntil(s.pitBy)) }} ·
+              {{ clock(s.pitBy) }}
+              @if (s.pitByReason === 'planned') {
+                <span class="tag">set by crew</span>
+              }
+            } @else {
+              Can finish on this fuel
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Stops left</dt>
+          <dd>
+            <b>{{ s.projectedStops.length }}</b>
+            @if (row.lastStop) {
+              · last one: {{ row.lastStop }}
+            }
+          </dd>
+        </div>
+        @if (s.minutesShortOfSavingAStop !== null) {
+          <div>
+            <dt>Save a stop</dt>
+            <dd>
+              @if (s.minutesShortOfSavingAStop > 0) {
+                {{ mins(s.minutesShortOfSavingAStop) }} short
+              } @else {
+                Possible with no margin
+              }
+            </dd>
+          </div>
+        }
+        <div class="wide">
+          <dt>If caution now</dt>
+          <dd class="call" [attr.data-call]="s.caution.call">
+            <b>{{
+              s.caution.call === 'pit'
+                ? '✔ Pit'
+                : s.caution.call === 'stay'
+                  ? '✖ Stay out'
+                  : 'No stop needed'
+            }}</b>
+            <span>{{ s.caution.reason }}</span>
+            @if (s.caution.call === 'stay' && s.caution.windowOpensAt !== null) {
+              <span> Free from {{ elapsed(s.caution.windowOpensAt) }}.</span>
+            }
+          </dd>
+        </div>
+      </dl>
+    </div>
+  }
+</div>
+
+@if (tip(); as t) {
+  <div class="tooltip" [style.left.px]="t.x + 12" [style.top.px]="t.y + 14">{{ t.text }}</div>
+}

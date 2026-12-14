@@ -1,0 +1,36 @@
+# Pit management
+
+The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript models in `web/src/app/pit` are built against this, on mock data, before any backend work.
+
+
+**Terms**
+- Stint: one driver's continuous time in the car. A driver change resets the stint.
+- A stint can include several fuel stops (stop and go) with the same driver.
+- A fuel stop is not always a full fill. Late in a race they may dump one 6 gallon jug for about 20 more minutes to save pit time.
+
+**Crew chief use cases**
+- Know when to pit a car to refuel.
+- Optionally set the time to pit a car.
+- Optionally set a car's range in minutes.
+- Prioritize which fuel source determines range (fuel flow meter, ECU calculation, and so on).
+
+**Constraints**
+- Some cars have fuel-used telemetry; some sources are accurate, some not; some need an adjustment factor learned from how much fuel went in at a stop.
+- Fuel level senders are unreliable (slosh).
+- Some cars are time only.
+- Drivers differ enough to change range (slower drivers get better economy).
+- Comms loss between car and pit/cloud means falling back to a timed-only stop.
+
+**What the crew chief needs to see**
+- Range in minutes and estimated laps, with min/max or a confidence interval. They sometimes stretch on purpose to reach the finish or drop a stop.
+- A race timeline with the number of fuel stops.
+- Whether to pit if a full course yellow or code 35/60 comes out at any moment.
+
+**UI**
+- 1 to 4 cars shown at once. He pictures horizontal bars per car with time on the x axis.
+
+**Race status inputs (may or may not be available)**
+- Flag states, driver name, automatic pit messages from timing.
+- Idea: geofence the pit box per race; car GPS detects pit lane entry, pit box and pit exit, to reset stints with less manual entry.
+- Driver name from timing changes the stint automatically. Otherwise manual entry, with a config option to assume a driver change when time in the box exceeds X seconds.
+- Flags extend range: red adds the stopped time; yellow and code 35/60 use a factor such as +50% range for that period.

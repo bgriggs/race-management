@@ -1,0 +1,238 @@
+// Backing models for pit management. See v2/docs/pit-management.md for the feature definition.
+//
+// Everything a person or a feed tells us (stints, pit stops, flags, config, the crew's plan)
+// is an input model. Everything the system works out from them (range, pit-by time,
+// projected stops, the caution call) is a derived model, at the bottom of this file.
+
+/** A point in time, as epoch milliseconds. */
+export type Instant = number;
+
+/** Where a recorded event came from. */
+export type EventSource = 'manual' | 'timing' | 'geofence' | 'assumed';
+
+// ---------------------------------------------------------------------------------------
+// Race
+// ---------------------------------------------------------------------------------------
+
+export interface Race {
+  id: string;
+  name: string;
+  startsAt: Instant;
+  durationMinutes: number;
+}
+
+export type Flag = 'green' | 'yellow' | 'code35' | 'code60' | 'red';
+/** Flags under which the car keeps moving but burns less fuel. */
+export type CautionFlag = 'yellow' | 'code35' | 'code60';
+
+/** A period that was not green. Green is the absence of a period. */
+export interface FlagPeriod {
+  flag: Exclude<Flag, 'green'>;
+  start: Instant;
+  /** Null while the flag is still out. */
+  end: Instant | null;
+  source: EventSource;
+}
+
+// ---------------------------------------------------------------------------------------
+// Team: cars and drivers
+// ---------------------------------------------------------------------------------------
+
+export interface Driver {
+  id: string;
+  name: string;
+  /**
+   * Fuel burn relative to the car's baseline. 1 is baseline, 0.94 means this driver uses
+   * 6% less fuel (slower drivers usually get better economy).
+   */
+  fuelFactor: number;
+}
+
+/** Where a range estimate can come from, besides the crew chief setting it by hand. */
+export type FuelSourceKind = 'flowMeter' | 'ecu' | 'levelSender' | 'time';
+
+export interface FuelSourceConfig {
+  kind: FuelSourceKind;
+  enabled: boolean;
+  /**
+   * Multiplier applied to what the sensor reports, learned from how much fuel actually
+   * went in at a stop. 1.03 means the sensor reads 3% low. Unused for `time`.
+   */
+  adjustmentFactor: number;
+}
+
+export interface CarFuelConfig {
+  tankCapacityGal: number;
+  /** Minutes a full tank lasts at green-flag pace with a baseline driver. */
+  baselineRangeMinutes: number;
+  /** Margin kept in hand when recommending a pit time. */
+  reserveMinutes: number;
+  /** In priority order. The first enabled source with fresh data drives the range. */
+  sources: FuelSourceConfig[];
+  /** Range multiplier while each caution flag is out. 1.5 means fuel lasts 50% longer. */
+  cautionRangeFactor: Record<CautionFlag, number>;
+  /** Telemetry older than this is treated as lost and the next source takes over. */
+  telemetryStaleSeconds: number;
+  /**
+   * When no driver name is available: assume the driver changed if the car sat in the pit
+   * box longer than this. Null means always ask.
+   */
+  assumeDriverChangeAfterSeconds: number | null;
+}
+
+export interface Car {
+  id: string;
+  number: string;
+  name: string;
+  fuel: CarFuelConfig;
+  /** Drivers assigned to this car, in rotation order. */
+  driverIds: string[];
+}
+
+// ---------------------------------------------------------------------------------------
+// What happened: stints and pit stops
+// ---------------------------------------------------------------------------------------
+
+/** One driver's continuous time in the car. A driver change ends it and starts the next. */
+export interface Stint {
+  id: string;
+  carId: string;
+  /** Null when we know the driver changed but not who got in. */
+  driverId: string | null;
+  start: Instant;
+  /** Null while the stint is running. */
+  end: Instant | null;
+  source: EventSource;
+}
+
+export type FuelAdded = { kind: 'none' } | { kind: 'full' } | { kind: 'partial'; gallons: number };
+
+/**
+ * A visit to the pit box. A stop can add fuel, change the driver, both, or neither, so a
+ * stint can span several fuel stops.
+ */
+export interface PitStop {
+  id: string;
+  carId: string;
+  pitIn: Instant;
+  /** Null while the car is still in the box. */
+  pitOut: Instant | null;
+  fuel: FuelAdded;
+  source: EventSource;
+}
+
+// ---------------------------------------------------------------------------------------
+// Live inputs
+// ---------------------------------------------------------------------------------------
+
+/** Latest fuel readings received from the car. */
+export interface FuelTelemetry {
+  /** When the last sample arrived. Null if nothing has ever arrived. */
+  receivedAt: Instant | null;
+  /** Fuel used since the last fuel stop, as reported, before the adjustment factor. */
+  usedSinceFillGal: { flowMeter?: number; ecu?: number };
+  /** Fuel level sender reading. */
+  levelGal: number | null;
+}
+
+export interface TimingInfo {
+  /** Recent average green-flag lap. Null when there is no timing feed. */
+  avgLapSeconds: number | null;
+}
+
+/** What the crew chief has decided for a car. Both are optional. */
+export interface CrewPlan {
+  /** "Pit this car at this time", overriding the fuel-based recommendation. */
+  plannedPitAt: Instant | null;
+  /** "This car has N minutes of green-flag range as of this moment." */
+  rangeOverride: { minutes: number; setAt: Instant } | null;
+}
+
+/** Everything known about one car, as fed to the strategy calculation. */
+export interface CarInput {
+  car: Car;
+  drivers: Driver[];
+  stints: Stint[];
+  stops: PitStop[];
+  telemetry: FuelTelemetry;
+  timing: TimingInfo;
+  plan: CrewPlan;
+}
+
+// ---------------------------------------------------------------------------------------
+// Derived
+// ---------------------------------------------------------------------------------------
+
+/** A low, most likely and high value. */
+export interface Span {
+  min: number;
+  expected: number;
+  max: number;
+}
+
+export type RangeSource = FuelSourceKind | 'manual';
+
+export interface RangeEstimate {
+  source: RangeSource;
+  available: boolean;
+  /** Why it is not available, for example "No data for 18 min". */
+  unavailableReason: string | null;
+  /** Null for sources that do not know gallons (manual range). */
+  remainingGal: number | null;
+  /** Minutes of green-flag running left. */
+  minutes: Span;
+  /** Estimated laps left. Null without timing. */
+  laps: Span | null;
+  /** When the tank runs dry if it stays green from now. */
+  emptyAt: Span;
+}
+
+/** The time between two fuel stops (or the race start and the first one). */
+export interface FuelWindow {
+  start: Instant;
+  /** Null for the window the car is in now. */
+  end: Instant | null;
+  startFuelGal: number;
+  /** What opened this window. */
+  fill: FuelAdded | { kind: 'raceStart' };
+}
+
+export interface ProjectedStop {
+  at: Instant;
+  fuel: FuelAdded;
+  gallons: number;
+  jugs: number;
+  /** How far the fuel added at this stop is expected to take the car. */
+  coversUntil: Instant;
+}
+
+export type CautionCall = 'pit' | 'stay' | 'notNeeded';
+
+/** The answer to "a full course yellow or code 35/60 just came out, do we pit?". */
+export interface CautionAdvice {
+  call: CautionCall;
+  reason: string;
+  /** From this time until `pitBy`, a caution stop does not add a stop. Null if no stop is needed. */
+  windowOpensAt: Instant | null;
+}
+
+export interface CarStrategy {
+  carId: string;
+  /** One per configured source plus manual if set, in priority order. */
+  estimates: RangeEstimate[];
+  /** The estimate driving everything else. */
+  active: RangeEstimate;
+  windows: FuelWindow[];
+  /** When to pit next. Null if the car can finish on what it has. */
+  pitBy: Instant | null;
+  pitByReason: 'planned' | 'fuel';
+  /** Set when the crew's planned pit time is later than the fuel is likely to last. */
+  warning: string | null;
+  projectedStops: ProjectedStop[];
+  /**
+   * How many more minutes of range would let the car drop one of the projected stops.
+   * Zero or less means it is already possible with no margin. Null if no stops remain.
+   */
+  minutesShortOfSavingAStop: number | null;
+  caution: CautionAdvice;
+}

@@ -1,0 +1,172 @@
+import { computed, Injectable, signal } from '@angular/core';
+
+import { computeStrategy, flagAt } from './engine';
+import {
+  JUG_SIZE_GAL,
+  MOCK_CARS,
+  MOCK_DRIVERS,
+  MOCK_FLAGS,
+  MOCK_LAP_SECONDS,
+  MOCK_NOW_MINUTE,
+  MOCK_RACE,
+  MOCK_STINTS,
+  MOCK_STOPS,
+  mockTelemetry,
+} from './mock-data';
+import {
+  Car,
+  CarInput,
+  CarStrategy,
+  CrewPlan,
+  Driver,
+  FuelAdded,
+  Instant,
+  PitStop,
+  Stint,
+} from './models';
+
+const MIN = 60_000;
+const NO_PLAN: CrewPlan = { plannedPitAt: null, rangeOverride: null };
+
+/**
+ * State behind the pit wall. Mock data for now, with a movable clock so the screen can be
+ * checked at any point in the race. The public shape is what a live feed would provide.
+ */
+@Injectable({ providedIn: 'root' })
+export class PitStore {
+  readonly race = MOCK_RACE;
+  readonly jugSizeGal = JUG_SIZE_GAL;
+  readonly drivers: Driver[] = MOCK_DRIVERS;
+
+  /** Mock clock, in minutes since the race start. */
+  readonly nowMinute = signal(MOCK_NOW_MINUTE);
+  readonly now = computed<Instant>(() => this.race.startsAt + this.nowMinute() * MIN);
+  readonly raceEnd = this.race.startsAt + this.race.durationMinutes * MIN;
+
+  readonly cars = signal<Car[]>(MOCK_CARS);
+  private readonly allStints = signal<Stint[]>(MOCK_STINTS);
+  private readonly allStops = signal<PitStop[]>(MOCK_STOPS);
+  private readonly plans = signal<Record<string, CrewPlan>>({});
+
+  // Only what has happened by the mock clock is visible, and anything still running is open.
+  readonly flags = computed(() => {
+    const now = this.now();
+    return MOCK_FLAGS.filter((f) => f.start <= now).map((f) => ({
+      ...f,
+      end: f.end !== null && f.end > now ? null : f.end,
+    }));
+  });
+  readonly flag = computed(() => flagAt(this.flags(), this.now()));
+
+  readonly inputs = computed<CarInput[]>(() => {
+    const now = this.now();
+    const flags = this.flags();
+    return this.cars().map((car) => {
+      const base = {
+        car,
+        drivers: this.drivers,
+        stints: this.allStints()
+          .filter((s) => s.carId === car.id && s.start <= now)
+          .map((s) => ({ ...s, end: s.end !== null && s.end > now ? null : s.end })),
+        stops: this.allStops()
+          .filter((s) => s.carId === car.id && s.pitIn <= now)
+          .map((s) => ({ ...s, pitOut: s.pitOut !== null && s.pitOut > now ? null : s.pitOut })),
+        timing: { avgLapSeconds: MOCK_LAP_SECONDS[car.id] ?? null },
+        plan: this.plans()[car.id] ?? NO_PLAN,
+      };
+      return { ...base, telemetry: mockTelemetry(base, flags, now) };
+    });
+  });
+
+  readonly strategies = computed<Record<string, CarStrategy>>(() => {
+    const out: Record<string, CarStrategy> = {};
+    for (const input of this.inputs()) {
+      out[input.car.id] = computeStrategy(
+        input,
+        this.race,
+        this.flags(),
+        this.now(),
+        this.jugSizeGal,
+      );
+    }
+    return out;
+  });
+
+  planFor(carId: string): CrewPlan {
+    return this.plans()[carId] ?? NO_PLAN;
+  }
+
+  setPlannedPit(carId: string, at: Instant | null): void {
+    this.patchPlan(carId, { plannedPitAt: at });
+  }
+
+  setRangeOverride(carId: string, minutes: number | null): void {
+    this.patchPlan(carId, {
+      rangeOverride: minutes === null ? null : { minutes, setAt: this.now() },
+    });
+  }
+
+  /** Moves a fuel source up or down the priority list. */
+  moveSource(carId: string, index: number, delta: -1 | 1): void {
+    this.patchSources(carId, (sources) => {
+      const target = index + delta;
+      if (target < 0 || target >= sources.length) return sources;
+      const next = [...sources];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  toggleSource(carId: string, index: number): void {
+    this.patchSources(carId, (sources) =>
+      sources.map((s, i) => (i === index ? { ...s, enabled: !s.enabled } : s)),
+    );
+  }
+
+  setAdjustment(carId: string, index: number, factor: number): void {
+    if (!(factor > 0)) return;
+    this.patchSources(carId, (sources) =>
+      sources.map((s, i) => (i === index ? { ...s, adjustmentFactor: factor } : s)),
+    );
+  }
+
+  /** Records a pit stop at the current mock time. `driverId` null means the driver stayed in. */
+  logStop(carId: string, fuel: FuelAdded, driverId: string | null): void {
+    const now = this.now();
+    const id = `${carId}-${now}`;
+    this.allStops.update((stops) => [
+      ...stops,
+      { id: `p-${id}`, carId, pitIn: now, pitOut: now, fuel, source: 'manual' },
+    ]);
+    if (driverId !== null) {
+      this.allStints.update((stints) => [
+        ...stints.map((s) =>
+          s.carId === carId && s.start <= now && (s.end === null || s.end > now)
+            ? { ...s, end: now }
+            : s,
+        ),
+        { id: `s-${id}`, carId, driverId, start: now, end: null, source: 'manual' as const },
+      ]);
+    }
+    // A stop makes the earlier plan for this car moot.
+    this.patchPlan(carId, { plannedPitAt: null, rangeOverride: null });
+  }
+
+  private patchPlan(carId: string, patch: Partial<CrewPlan>): void {
+    this.plans.update((plans) => ({
+      ...plans,
+      [carId]: { ...(plans[carId] ?? NO_PLAN), ...patch },
+    }));
+  }
+
+  private patchSources(
+    carId: string,
+    f: (sources: Car['fuel']['sources']) => Car['fuel']['sources'],
+  ): void {
+    this.cars.update((cars) =>
+      cars.map((c) =>
+        c.id === carId ? { ...c, fuel: { ...c.fuel, sources: f(c.fuel.sources) } } : c,
+      ),
+    );
+  }
+}
