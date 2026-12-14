@@ -987,3 +987,41 @@ button.unrec {
   color: var(--ink);
   white-space: nowrap;
 }
+
+.green small.short {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.log.supply td {
+  font-variant-numeric: tabular-nums;
+}
+
+.log.supply tbody th {
+  font-weight: 400;
+}
+
+.log.supply td:last-child {
+  text-align: right;
+}
+
+.log.supply tr.total th,
+.log.supply tr.total td {
+  border-top: 1px solid var(--grid);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.log.supply tr.short th,
+.log.supply tr.short td {
+  color: var(--critical);
+}
+
+.supply-form input[type='number'] {
+  width: 5rem;
+}
+
+.supply-form .note {
+  flex: 1;
+  min-width: 6rem;
+}

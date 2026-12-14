@@ -133,6 +133,11 @@ export class PitWall {
   protected logBoxSec: number | null = 0;
   /** The time fields as the dialog opened, so an untouched stop is never refused. */
   private logTimeWas = '';
+  // The pit fuel dialog:
+  protected readonly pitFuelOpen = signal(false);
+  protected pitFuelKind: 'count' | 'add' = 'add';
+  protected pitFuelGallons: number | null = null;
+  protected pitFuelNote = '';
   /** Why an edited stop could not go back to the times race data gave it. */
   protected restoreProblem = '';
   // The green flag dialog: the time of day, as a time input holds it.
@@ -372,6 +377,40 @@ export class PitWall {
       .find((i) => i.car.id === carId)
       ?.stops.find((st) => st.id === stop.id);
     if (fresh) this.open(carId, 'log', fresh);
+  }
+
+  protected openPitFuel(): void {
+    // The first entry is a count of what is there. After that, fuel mostly arrives.
+    this.pitFuelKind = this.store.pitFuel() ? 'add' : 'count';
+    this.pitFuelGallons = null;
+    this.pitFuelNote = '';
+    this.pitFuelOpen.set(true);
+  }
+
+  protected canSavePitFuel(): boolean {
+    const g = this.pitFuelGallons;
+    return g !== null && (this.pitFuelKind === 'count' ? g >= 0 : g > 0);
+  }
+
+  protected savePitFuel(): void {
+    if (!this.canSavePitFuel()) return;
+    this.store.addPitFuel(this.pitFuelKind, this.pitFuelGallons!, this.pitFuelNote);
+    this.pitFuelKind = 'add';
+    this.pitFuelGallons = null;
+    this.pitFuelNote = '';
+  }
+
+  /** A time for the pit fuel log, with the day when it was not today by the session clock. */
+  protected dayClock(t: Instant): string {
+    const zone = this.store.event().timeZone;
+    const day = (x: Instant) => new Date(x).toLocaleDateString('en-US', { timeZone: zone });
+    if (day(t) === day(this.store.now())) return this.clock(t);
+    const weekday = new Date(t).toLocaleDateString('en-US', { timeZone: zone, weekday: 'short' });
+    return `${weekday} ${this.clock(t)}`;
+  }
+
+  protected carNumber(carId: string): string {
+    return this.store.cars().find((c) => c.id === carId)?.number ?? carId;
   }
 
   protected openGreen(): void {

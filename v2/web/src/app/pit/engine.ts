@@ -25,6 +25,8 @@ import {
   Span,
   Stint,
   TimingInfo,
+  PitFuelEntry,
+  PitFuelStatus,
 } from './models';
 
 const MIN = 60_000;
@@ -280,6 +282,65 @@ const MIN_MINUTES_FOR_CORRECTION = 5;
  * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
  * exactly what was used.
  */
+/**
+ * The gallons a stop is taken to have added when nobody recorded its fuel and a fill to full
+ * was assumed: what the time model says the tank was short of full on the way in.
+ */
+export function assumedFillGal(windows: FuelWindow[], index: number): number {
+  const w = windows[index];
+  const before = windows[index - 1];
+  if (!w?.assumed || !before) return 0;
+  return Math.max(0, w.startFuelGal - (before.startFuelGal - (before.modelUsedGal ?? 0)));
+}
+
+/**
+ * The fuel in the pits at `now`, against what the cars still need to finish the session.
+ * It starts from the latest count and follows what arrived and what went into the cars
+ * after it. Null until the crew has made a first entry.
+ */
+export function pitFuelStatus(
+  entries: PitFuelEntry[],
+  fills: { at: Instant; gallons: number; assumed?: boolean }[],
+  strategies: CarStrategy[],
+  now: Instant,
+): PitFuelStatus | null {
+  const past = entries.filter((e) => e.at <= now).sort((a, b) => a.at - b.at);
+  if (past.length === 0) return null;
+  let baseIndex = -1;
+  past.forEach((e, i) => {
+    if (e.kind === 'count') baseIndex = i;
+  });
+  const baseAt = past[Math.max(0, baseIndex)].at;
+  const baseGal = baseIndex < 0 ? 0 : past[baseIndex].gallons;
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  const sum = (ns: number[]) => ns.reduce((a, n) => a + n, 0);
+
+  const addedGal = sum(
+    past.filter((e, i) => e.kind === 'add' && i > baseIndex).map((e) => e.gallons),
+  );
+  const since = fills.filter((f) => f.at > baseAt && f.at <= now);
+  const usedGal = sum(since.map((f) => f.gallons));
+  const assumedGal = sum(since.filter((f) => f.assumed).map((f) => f.gallons));
+  const needs = strategies.map((s) => ({
+    carId: s.carId,
+    gallons: tenth(sum(s.projectedStops.map((p) => p.gallons))),
+    stops: s.projectedStops.length,
+  }));
+  const onHandGal = tenth(baseGal + addedGal - usedGal);
+  const neededGal = tenth(sum(needs.map((n) => n.gallons)));
+  return {
+    baseGal,
+    baseAt,
+    addedGal: tenth(addedGal),
+    usedGal: tenth(usedGal),
+    assumedGal: tenth(assumedGal),
+    onHandGal,
+    needs,
+    neededGal,
+    spareGal: tenth(onHandGal - neededGal),
+  };
+}
+
 /** How far apart a hand-logged stop and a detected one can be and still be one visit. */
 export const SAME_STOP_WINDOW_MS = 2 * 60_000;
 

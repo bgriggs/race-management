@@ -73,6 +73,40 @@ export interface RaceEvent {
   redMist: RedMistLink;
   entries: EventEntry[];
   sessions: Session[];
+  /** The log behind the fuel the team has in the pits. Empty or missing until first counted. */
+  pitFuel?: PitFuelEntry[];
+}
+
+/**
+ * A change to the fuel the team has in the pits for an event, apart from what goes into the
+ * cars: a count of what is there, or more arriving.
+ */
+export interface PitFuelEntry {
+  id: string;
+  at: Instant;
+  /** `count` says what is on hand at that moment. `add` is more fuel arriving. */
+  kind: 'count' | 'add';
+  gallons: number;
+  note?: string;
+}
+
+/** Fuel in the pits against what the cars still need in the session on screen. */
+export interface PitFuelStatus {
+  /** The latest count, or zero at the first entry when nothing was ever counted. */
+  baseGal: number;
+  baseAt: Instant;
+  /** Fuel that arrived since then. */
+  addedGal: number;
+  /** Fuel that went into the cars since then. */
+  usedGal: number;
+  /** The part of `usedGal` estimated for stops that have no fuel recorded. */
+  assumedGal: number;
+  onHandGal: number;
+  /** What each car is expected to take at its remaining stops in this session. */
+  needs: { carId: string; gallons: number; stops: number }[];
+  neededGal: number;
+  /** On hand minus needed. Negative when the pits will run out before the finish. */
+  spareGal: number;
 }
 
 /**

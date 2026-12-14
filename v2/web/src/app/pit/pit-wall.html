@@ -21,6 +21,21 @@
     </button>
   </div>
   <div class="stat">
+    <span class="k">Pit fuel</span>
+    <button type="button" class="green" (click)="openPitFuel()">
+      @if (store.pitFuel(); as pf) {
+        {{ gal(pf.onHandGal) }} gal
+        @if (pf.spareGal < 0) {
+          <small class="short">short {{ gal(-pf.spareGal) }} gal ✎</small>
+        } @else {
+          <small>{{ gal(pf.spareGal) }} spare ✎</small>
+        }
+      } @else {
+        Not set <small>✎</small>
+      }
+    </button>
+  </div>
+  <div class="stat">
     <span class="k">Elapsed</span>
     <span class="v">{{ elapsed(store.now()) }}</span>
   </div>
@@ -852,5 +867,133 @@
         <button type="submit" class="primary" [disabled]="!!green.problem">Save</button>
       </footer>
     </form>
+  </dialog>
+}
+
+@if (pitFuelOpen()) {
+  @let pf = store.pitFuel();
+  <dialog appModal class="modal" aria-labelledby="pit-fuel-title" (closed)="pitFuelOpen.set(false)">
+    <header>
+      <span class="k">{{ store.event().name }}</span>
+      <h2 id="pit-fuel-title">Pit fuel</h2>
+      <button type="button" class="x" aria-label="Close" (click)="pitFuelOpen.set(false)">✕</button>
+    </header>
+    <div class="panel">
+      @if (pf) {
+        <table class="log supply">
+          <tbody>
+            <tr>
+              <th scope="row">
+                {{ pf.baseGal > 0 ? 'Counted' : 'Tracking since' }} {{ dayClock(pf.baseAt) }}
+              </th>
+              <td>{{ gal(pf.baseGal) }} gal</td>
+            </tr>
+            <tr>
+              <th scope="row">Arrived since</th>
+              <td>+{{ gal(pf.addedGal) }} gal</td>
+            </tr>
+            <tr>
+              <th scope="row">
+                Into the cars since
+                @if (pf.assumedGal > 0) {
+                  <span class="tag">{{ gal(pf.assumedGal) }} gal assumed</span>
+                }
+              </th>
+              <td>−{{ gal(pf.usedGal) }} gal</td>
+            </tr>
+            <tr class="total">
+              <th scope="row">In the pits now</th>
+              <td>{{ gal(pf.onHandGal) }} gal</td>
+            </tr>
+            @for (n of pf.needs; track n.carId) {
+              <tr>
+                <th scope="row">
+                  #{{ carNumber(n.carId) }} to the finish,
+                  {{ n.stops === 1 ? '1 stop' : n.stops + ' stops' }}
+                </th>
+                <td>−{{ gal(n.gallons) }} gal</td>
+              </tr>
+            }
+            <tr class="total" [class.short]="pf.spareGal < 0">
+              <th scope="row">{{ pf.spareGal < 0 ? 'Short' : 'Spare' }} at the finish</th>
+              <td>{{ gal(pf.spareGal < 0 ? -pf.spareGal : pf.spareGal) }} gal</td>
+            </tr>
+          </tbody>
+        </table>
+        @if (pf.spareGal < 0) {
+          <p class="problem">
+            The pits are {{ gal(-pf.spareGal) }} gal short of getting every car to the end of
+            {{ store.race.name }}.
+          </p>
+        }
+        <p class="hint">
+          Fuel recorded at stops comes off this, in every session of the event. The needs are for
+          {{ store.race.name }} only.
+          @if (pf.assumedGal > 0) {
+            A stop with no fuel recorded is counted as a fill to full.
+          }
+        </p>
+      } @else {
+        <p class="hint">
+          Count what is in the pits now to start tracking. Fuel recorded at stops comes off it, and
+          the board warns when what is left will not get every car to the finish.
+        </p>
+      }
+      <form class="field supply-form" (ngSubmit)="savePitFuel()">
+        <select name="pit-fuel-kind" aria-label="Kind of entry" [(ngModel)]="pitFuelKind">
+          <option value="add">More fuel arrived</option>
+          <option value="count">Counted, in the pits now</option>
+        </select>
+        <input
+          type="number"
+          name="pit-fuel-gallons"
+          aria-label="Gallons"
+          min="0"
+          step="0.5"
+          autofocus
+          [(ngModel)]="pitFuelGallons"
+        />
+        gal
+        <input
+          type="text"
+          name="pit-fuel-note"
+          class="note"
+          aria-label="Note"
+          placeholder="Note"
+          maxlength="60"
+          [(ngModel)]="pitFuelNote"
+        />
+        <button type="submit" class="primary" [disabled]="!canSavePitFuel()">Save</button>
+      </form>
+      @if (store.pitFuelLog().length > 0) {
+        <table class="log supply">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Entry</th>
+              <th scope="col">Gallons</th>
+              <th scope="col">Note</th>
+              <th scope="col"><span class="sr">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of store.pitFuelLog(); track e.id) {
+              <tr>
+                <th scope="row">{{ dayClock(e.at) }}</th>
+                <td>{{ e.kind === 'count' ? 'Counted' : 'Arrived' }}</td>
+                <td>{{ e.kind === 'add' ? '+' : '' }}{{ gal(e.gallons) }}</td>
+                <td class="note-cell">{{ e.note }}</td>
+                <td>
+                  <button type="button" (click)="store.deletePitFuel(e.id)">Remove</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <footer>
+        <button type="button" class="primary" (click)="pitFuelOpen.set(false)">Done</button>
+      </footer>
+    </div>
   </dialog>
 }

@@ -175,6 +175,7 @@ export class Events {
         accessCode: d.redMistAccessCode.trim() || null,
       },
       entries,
+      pitFuel: existing?.pitFuel,
       // A new event starts with one race, tomorrow at 9, for the crew to adjust.
       sessions: existing?.sessions ?? [
         {

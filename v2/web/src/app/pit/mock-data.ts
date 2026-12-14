@@ -381,5 +381,8 @@ export const MOCK_EVENTS: RaceEvent[] = [
       session(MOCK_RACE.id, 'race', 'Race 1', 0, MOCK_RACE.durationMinutes),
       session('race-2', 'race', 'Race 2', 24 * 60, 480),
     ],
+    // Counted before the race. Not enough for the day, so the board shows a shortfall
+    // until someone records a fuel run.
+    pitFuel: [{ id: 'pf-1', at: at(-45), kind: 'count', gallons: 140, note: 'Drums and jugs' }],
   },
 ];

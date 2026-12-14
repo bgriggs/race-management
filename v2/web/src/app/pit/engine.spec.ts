@@ -7,6 +7,7 @@ import {
   driveTimes,
   greenMinutes,
   sameStop,
+  pitFuelStatus,
 } from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
@@ -374,5 +375,58 @@ describe('sameStop', () => {
     expect(sameStop(stops, { carId: 'c', pitIn: 53 * MIN, pitOut: 54 * MIN })).toBeNull();
     expect(sameStop(stops, { carId: 'c', pitIn: 60 * MIN, pitOut: 62 * MIN })).toBeNull();
     expect(sameStop(stops, { carId: 'other', pitIn: 50 * MIN, pitOut: 51 * MIN })).toBeNull();
+  });
+});
+
+describe('pitFuelStatus', () => {
+  const need = (carId: string, ...gallons: number[]) =>
+    ({ carId, projectedStops: gallons.map((g) => ({ gallons: g })) }) as never;
+  const entry = (id: string, at: number, kind: 'count' | 'add', gallons: number) => ({
+    id,
+    at: at * MIN,
+    kind,
+    gallons,
+  });
+
+  it('is null until the crew makes a first entry', () => {
+    expect(pitFuelStatus([], [], [], 100 * MIN)).toBeNull();
+    expect(pitFuelStatus([entry('a', 200, 'count', 50)], [], [], 100 * MIN)).toBeNull();
+  });
+
+  it('follows the latest count, what arrived and what went into the cars after it', () => {
+    const entries = [
+      entry('a', 0, 'count', 100),
+      entry('b', 10, 'add', 20),
+      entry('c', 50, 'count', 60),
+      entry('d', 70, 'add', 25),
+    ];
+    const fills = [
+      { at: 30 * MIN, gallons: 13 },
+      { at: 60 * MIN, gallons: 12.5 },
+      { at: 80 * MIN, gallons: 10, assumed: true },
+      { at: 120 * MIN, gallons: 14 },
+    ];
+    const status = pitFuelStatus(entries, fills, [need('x', 15, 6), need('y')], 100 * MIN)!;
+    expect(status.baseGal).toBe(60);
+    expect(status.addedGal).toBe(25);
+    expect(status.usedGal).toBe(22.5);
+    expect(status.assumedGal).toBe(10);
+    expect(status.onHandGal).toBe(62.5);
+    expect(status.needs).toEqual([
+      { carId: 'x', gallons: 21, stops: 2 },
+      { carId: 'y', gallons: 0, stops: 0 },
+    ]);
+    expect(status.spareGal).toBe(41.5);
+  });
+
+  it('starts from nothing when fuel only ever arrived, and goes short', () => {
+    const status = pitFuelStatus(
+      [entry('a', 5, 'add', 30)],
+      [{ at: 20 * MIN, gallons: 12 }],
+      [need('x', 15, 9)],
+      60 * MIN,
+    )!;
+    expect(status.onHandGal).toBe(18);
+    expect(status.spareGal).toBe(-6);
   });
 });

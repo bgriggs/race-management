@@ -1,6 +1,13 @@
 import { computed, Injectable, signal } from '@angular/core';
 
-import { calibrationFactors, computeStrategy, flagAt, sameStop } from './engine';
+import {
+  calibrationFactors,
+  computeStrategy,
+  flagAt,
+  sameStop,
+  assumedFillGal,
+  pitFuelStatus,
+} from './engine';
 import {
   JUG_SIZE_GAL,
   MOCK_CARS,
@@ -30,6 +37,8 @@ import {
   FuelTelemetry,
   FuelUsedChannel,
   Instant,
+  PitFuelEntry,
+  PitFuelStatus,
   PitStop,
   PreRaceCalibration,
   RaceEvent,
@@ -561,6 +570,59 @@ export class PitStore {
               ? { ...s, end: to }
               : s,
       ),
+    );
+  }
+
+  /**
+   * The fuel in the pits for the event, against what the cars need to finish the session on
+   * screen. Fuel recorded at stops in any session of the event comes off it. A stop with no
+   * fuel recorded comes off as the fill to full the estimates assume.
+   */
+  readonly pitFuel = computed<PitFuelStatus | null>(() => {
+    const event = this.event();
+    const now = this.now();
+    const inEvent = (t: Instant) =>
+      event.sessions.some((s) => {
+        const start = s.greenFlagAt ?? s.startsAt;
+        return t >= start && t <= start + s.durationMinutes * MIN;
+      });
+    const strategies = Object.values(this.strategies());
+    const fills: { at: Instant; gallons: number; assumed?: boolean }[] = this.liveStops()
+      .filter((s) => s.fuel !== null && s.pitIn <= now && inEvent(s.pitIn))
+      .map((s) => ({ at: s.pitIn, gallons: s.fuel!.gallons }));
+    for (const s of strategies) {
+      s.windows.forEach((w, i) => {
+        if (w.assumed) {
+          fills.push({ at: w.start, gallons: assumedFillGal(s.windows, i), assumed: true });
+        }
+      });
+    }
+    return pitFuelStatus(event.pitFuel ?? [], fills, strategies, now);
+  });
+
+  /** The pit fuel entries so far by the clock, newest first. */
+  readonly pitFuelLog = computed<PitFuelEntry[]>(() => {
+    const now = this.now();
+    return (this.event().pitFuel ?? []).filter((e) => e.at <= now).sort((a, b) => b.at - a.at);
+  });
+
+  /** Records fuel arriving in the pits, or a count of what is there now. */
+  addPitFuel(kind: PitFuelEntry['kind'], gallons: number, note?: string): void {
+    const at = this.now();
+    this.updatePitFuel((log) => [
+      ...log,
+      { id: `pf-${at}-${log.length}`, at, kind, gallons, note: note?.trim() || undefined },
+    ]);
+  }
+
+  deletePitFuel(id: string): void {
+    this.updatePitFuel((log) => log.filter((e) => e.id !== id));
+  }
+
+  private updatePitFuel(change: (log: PitFuelEntry[]) => PitFuelEntry[]): void {
+    const id = this.event().id;
+    this.events.update((events) =>
+      events.map((e) => (e.id === id ? { ...e, pitFuel: change(e.pitFuel ?? []) } : e)),
     );
   }
 

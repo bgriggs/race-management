@@ -192,6 +192,26 @@ describe('PitStore sessions', () => {
     });
   });
 
+  it('tracks the fuel in the pits through arrivals, counts and stops', () => {
+    const store = new PitStore();
+    store.selectSession('practice-1');
+    expect(store.pitFuel()).toBeNull();
+
+    store.nowMinute.set(10);
+    store.addPitFuel('count', 80, 'Drums');
+    store.nowMinute.set(30);
+    store.logStop('car-42', { gallons: 5, filledToFull: true }, null);
+    store.addPitFuel('add', 20);
+    expect(store.pitFuel()!.onHandGal).toBe(95);
+    expect(store.pitFuelLog().map((e) => e.kind)).toEqual(['add', 'count']);
+
+    store.deletePitFuel(store.pitFuelLog()[0].id);
+    expect(store.pitFuel()!.onHandGal).toBe(75);
+    // Before the count was made, nothing is tracked.
+    store.nowMinute.set(5);
+    expect(store.pitFuel()).toBeNull();
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');
