@@ -122,7 +122,7 @@ export const MOCK_STOPS: PitStop[] = [
     carId: 'car-42',
     pitIn: at(98),
     pitOut: at(100),
-    fuel: { kind: 'full' },
+    fuel: { gallons: 13, filledToFull: true },
     source: 'geofence',
   },
   // #7: a stop-and-go for fuel in the middle of Dana's stint, then a driver change with no fuel.
@@ -131,7 +131,7 @@ export const MOCK_STOPS: PitStop[] = [
     carId: 'car-7',
     pitIn: at(112),
     pitOut: at(113.5),
-    fuel: { kind: 'full' },
+    fuel: { gallons: 15.9, filledToFull: true },
     source: 'geofence',
   },
   {
@@ -139,7 +139,7 @@ export const MOCK_STOPS: PitStop[] = [
     carId: 'car-7',
     pitIn: at(158),
     pitOut: at(160),
-    fuel: { kind: 'none' },
+    fuel: { gallons: 0, filledToFull: false },
     source: 'geofence',
   },
   // #119: full stop with a driver change, then a splash taken under the code 60.
@@ -148,7 +148,7 @@ export const MOCK_STOPS: PitStop[] = [
     carId: 'car-119',
     pitIn: at(84),
     pitOut: at(86),
-    fuel: { kind: 'full' },
+    fuel: { gallons: 11.5, filledToFull: true },
     source: 'manual',
   },
   {
@@ -156,7 +156,7 @@ export const MOCK_STOPS: PitStop[] = [
     carId: 'car-119',
     pitIn: at(166),
     pitOut: at(167),
-    fuel: { kind: 'partial', gallons: 6 },
+    fuel: { gallons: 6, filledToFull: false },
     source: 'manual',
   },
 ];

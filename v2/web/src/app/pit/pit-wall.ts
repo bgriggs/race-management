@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { CarInput, CarStrategy, FuelAdded, FuelWindow, Instant, RangeSource } from './models';
+import { CarInput, CarStrategy, FuelWindow, Instant, ProjectedStop, RangeSource } from './models';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
 
@@ -70,8 +70,8 @@ export class PitWall {
   // Form fields for the open panel.
   protected pitInMinutes: number | null = null;
   protected rangeMinutes: number | null = null;
-  protected logFuel: 'none' | 'full' | 'partial' = 'full';
-  protected logGallons = 6;
+  protected logGallons: number | null = null;
+  protected logFull = false;
   protected logDriver = '';
 
   protected readonly hours = Array.from(
@@ -135,7 +135,7 @@ export class PitWall {
             w.start,
             w.end!,
             this.fillLabel(w),
-            `${this.fillLabel(w)} at ${this.elapsed(w.start)}, ran ${this.mins((w.end! - w.start) / MIN)}`,
+            `${this.fillLabel(w)} at ${this.elapsed(w.start)}, ran ${this.mins((w.end! - w.start) / MIN)}. ${this.usedLabel(w)}`,
           ),
         );
 
@@ -172,8 +172,8 @@ export class PitWall {
           this.bar(
             p.at,
             p.coversUntil,
-            this.fuelLabel(p.fuel),
-            `Stop at ${this.elapsed(p.at)} (${this.clock(p.at)}): ${this.fuelLabel(p.fuel)}, about ${p.jugs} ${p.jugs === 1 ? 'jug' : 'jugs'}`,
+            this.stopLabel(p),
+            `Stop at ${this.elapsed(p.at)} (${this.clock(p.at)}): ${p.toFull ? 'fill it, about' : 'splash of'} ${this.gal(p.gallons)} gal, ${p.jugs} ${p.jugs === 1 ? 'jug' : 'jugs'}`,
           ),
         ),
         cautionWindow:
@@ -186,7 +186,7 @@ export class PitWall {
               )
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
-        lastStop: first ? this.fuelLabel(s.projectedStops[s.projectedStops.length - 1].fuel) : null,
+        lastStop: first ? this.stopLabel(s.projectedStops[s.projectedStops.length - 1]) : null,
       };
     });
   });
@@ -226,14 +226,27 @@ export class PitWall {
     return Math.round(n);
   }
 
-  protected fuelLabel(fuel: FuelAdded): string {
-    if (fuel.kind === 'full') return 'Full';
-    if (fuel.kind === 'partial') return `+${fuel.gallons} gal`;
-    return 'No fuel';
+  /** Gallons to one decimal, without a trailing zero. */
+  protected gal(gallons: number): string {
+    return String(Math.round(gallons * 10) / 10);
+  }
+
+  private stopLabel(p: ProjectedStop): string {
+    return p.toFull ? 'Full' : `+${this.gal(p.gallons)} gal`;
   }
 
   private fillLabel(w: FuelWindow): string {
-    return w.fill.kind === 'raceStart' ? 'Start, full' : this.fuelLabel(w.fill);
+    if (w.fill === null) return 'Start, full';
+    return `+${this.gal(w.fill.gallons)} gal${w.fill.filledToFull ? ', full' : ''}`;
+  }
+
+  /** What a finished fuel window used: measured when it ended with a fill to full. */
+  private usedLabel(w: FuelWindow): string {
+    if (w.modelUsedGal === null) return '';
+    const model = `time model says ${this.gal(w.modelUsedGal)} gal`;
+    return w.measuredUsedGal === null
+      ? `Used about ${this.gal(w.modelUsedGal)} gal (time model, not measured).`
+      : `Used ${this.gal(w.measuredUsedGal)} gal measured, ${model}.`;
   }
 
   // ---- actions ----
@@ -250,8 +263,8 @@ export class PitWall {
     }
     this.pitInMinutes = null;
     this.rangeMinutes = null;
-    this.logFuel = 'full';
-    this.logGallons = this.store.jugSizeGal;
+    this.logGallons = null;
+    this.logFull = false;
     this.logDriver = '';
     this.panel.set({ carId, kind });
   }
@@ -276,17 +289,24 @@ export class PitWall {
     this.store.setAdjustment(carId, index, Number((event.target as HTMLInputElement).value));
   }
 
-  protected jugs(n: number): void {
-    this.logFuel = 'partial';
-    this.logGallons = n * this.store.jugSizeGal;
+  /** Adds whole jugs to the gallons entered so far. */
+  protected addJug(): void {
+    this.logGallons = (this.logGallons ?? 0) + this.store.jugSizeGal;
+  }
+
+  protected noFuel(): void {
+    this.logGallons = 0;
+    this.logFull = false;
   }
 
   protected saveStop(carId: string): void {
-    const fuel: FuelAdded =
-      this.logFuel === 'partial'
-        ? { kind: 'partial', gallons: this.logGallons }
-        : { kind: this.logFuel };
-    this.store.logStop(carId, fuel, this.logDriver || null);
+    const gallons = this.logGallons;
+    if (gallons === null || !(gallons >= 0)) return;
+    this.store.logStop(
+      carId,
+      { gallons, filledToFull: gallons > 0 && this.logFull },
+      this.logDriver || null,
+    );
     this.panel.set(null);
   }
 }

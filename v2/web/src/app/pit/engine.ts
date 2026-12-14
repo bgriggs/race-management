@@ -104,7 +104,7 @@ export function fuelWindows(
   const cfg = input.car.fuel;
   const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
   const fuelStops = input.stops
-    .filter((s) => s.fuel.kind !== 'none' && s.pitIn <= now)
+    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= now)
     .sort((a, b) => a.pitIn - b.pitIn);
 
   const windows: FuelWindow[] = [
@@ -112,7 +112,9 @@ export function fuelWindows(
       start: race.startsAt,
       end: null,
       startFuelGal: cfg.tankCapacityGal,
-      fill: { kind: 'raceStart' },
+      fill: null,
+      modelUsedGal: null,
+      measuredUsedGal: null,
     },
   ];
   for (const stop of fuelStops) {
@@ -120,11 +122,21 @@ export function fuelWindows(
     prev.end = stop.pitIn;
     const used = baseRate * greenMinutes(prev.start, stop.pitIn, flags, cfg, input);
     const before = Math.max(0, prev.startFuelGal - used);
-    const startFuelGal =
-      stop.fuel.kind === 'partial'
-        ? Math.min(cfg.tankCapacityGal, before + stop.fuel.gallons)
-        : cfg.tankCapacityGal;
-    windows.push({ start: stop.pitOut ?? stop.pitIn, end: null, startFuelGal, fill: stop.fuel });
+    prev.modelUsedGal = Math.min(prev.startFuelGal, used);
+    // A fill to full leaves no guesswork: the tank holds its capacity, and what went in is
+    // what was missing. Anything less is added to the estimate of what was on board.
+    const full = stop.fuel.filledToFull;
+    if (full) prev.measuredUsedGal = prev.startFuelGal - (cfg.tankCapacityGal - stop.fuel.gallons);
+    windows.push({
+      start: stop.pitOut ?? stop.pitIn,
+      end: null,
+      startFuelGal: full
+        ? cfg.tankCapacityGal
+        : Math.min(cfg.tankCapacityGal, before + stop.fuel.gallons),
+      fill: stop.fuel,
+      modelUsedGal: null,
+      measuredUsedGal: null,
+    });
   }
   return windows;
 }
@@ -301,8 +313,8 @@ export function computeStrategy(
     if (need > fullRange) {
       projectedStops.push({
         at: t,
-        fuel: { kind: 'full' },
         gallons: cfg.tankCapacityGal,
+        toFull: true,
         jugs: Math.ceil(cfg.tankCapacityGal / jugSizeGal),
         coversUntil: t + fullRange * MIN,
       });
@@ -312,8 +324,8 @@ export function computeStrategy(
       const full = gallons >= cfg.tankCapacityGal * 0.9;
       projectedStops.push({
         at: t,
-        fuel: full ? { kind: 'full' } : { kind: 'partial', gallons },
         gallons: full ? cfg.tankCapacityGal : gallons,
+        toFull: full,
         jugs: Math.ceil((full ? cfg.tankCapacityGal : gallons) / jugSizeGal),
         coversUntil: raceEnd,
       });

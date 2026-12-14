@@ -34,3 +34,6 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - Idea: geofence the pit box per race; car GPS detects pit lane entry, pit box and pit exit, to reset stints with less manual entry.
 - Driver name from timing changes the stint automatically. Otherwise manual entry, with a config option to assume a driver change when time in the box exceeds X seconds.
 - Flags extend range: red adds the stopped time; yellow and code 35/60 use a factor such as +50% range for that period.
+
+**Decisions so far**
+- At a fuel stop the crew records the number of gallons that went in the car. The stop also carries a "filled to full" flag (still to be confirmed): a fill to full pins the fuel on board to the tank capacity and gives the measured fuel used since the last known level.

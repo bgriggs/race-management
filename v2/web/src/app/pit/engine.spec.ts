@@ -58,7 +58,7 @@ describe('computeStrategy', () => {
     const s = computeStrategy(input({ plan }), race, [], now, 6);
     // Stop at 428.5, 51.5 min to go: 5.15 gal, rounded up to 5.5, one jug.
     expect(s.projectedStops).toHaveLength(1);
-    expect(s.projectedStops[0].fuel).toEqual({ kind: 'partial', gallons: 5.5 });
+    expect(s.projectedStops[0]).toMatchObject({ gallons: 5.5, toFull: false });
     expect(s.projectedStops[0].jugs).toBe(1);
   });
 
@@ -69,7 +69,7 @@ describe('computeStrategy', () => {
         carId: 'c',
         pitIn: 80 * MIN,
         pitOut: 80 * MIN,
-        fuel: { kind: 'partial' as const, gallons: 3 },
+        fuel: { gallons: 3, filledToFull: false },
         source: 'manual' as const,
       },
     ];
@@ -77,6 +77,24 @@ describe('computeStrategy', () => {
     // 2 gal left at the stop, plus 3.
     expect(s.active.remainingGal).toBeCloseTo(5);
     expect(s.active.minutes.expected).toBeCloseTo(50);
+  });
+
+  it('takes a fill to full as the measured fuel used', () => {
+    const stops = [
+      {
+        id: 'p',
+        carId: 'c',
+        pitIn: 80 * MIN,
+        pitOut: 80 * MIN,
+        fuel: { gallons: 8.6, filledToFull: true },
+        source: 'manual' as const,
+      },
+    ];
+    const s = computeStrategy(input({ stops }), race, [], 90 * MIN, 6);
+    expect(s.windows[0].modelUsedGal).toBeCloseTo(8);
+    expect(s.windows[0].measuredUsedGal).toBeCloseTo(8.6);
+    // Full tank at the stop, then 10 minutes of running.
+    expect(s.active.remainingGal).toBeCloseTo(9);
   });
 
   it('lets the crew override range and pit time', () => {

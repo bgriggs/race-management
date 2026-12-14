@@ -105,7 +105,16 @@ export interface Stint {
   source: EventSource;
 }
 
-export type FuelAdded = { kind: 'none' } | { kind: 'full' } | { kind: 'partial'; gallons: number };
+/** Fuel put in the car at a stop, as the crew measured it. */
+export interface FuelAdded {
+  /** Gallons that went in. Zero for a stop with no fuel. */
+  gallons: number;
+  /**
+   * True when that filled the tank. A fill to full pins the fuel on board to the tank
+   * capacity and tells us how much the car really used since the last known level.
+   */
+  filledToFull: boolean;
+}
 
 /**
  * A visit to the pit box. A stop can add fuel, change the driver, both, or neither, so a
@@ -193,14 +202,20 @@ export interface FuelWindow {
   /** Null for the window the car is in now. */
   end: Instant | null;
   startFuelGal: number;
-  /** What opened this window. */
-  fill: FuelAdded | { kind: 'raceStart' };
+  /** The fuel stop that opened this window. Null for the race start, on a full tank. */
+  fill: FuelAdded | null;
+  /** For a finished window: what the time model says the car used in it. */
+  modelUsedGal: number | null;
+  /** For a window that ended with a fill to full: what the car really used in it. */
+  measuredUsedGal: number | null;
 }
 
 export interface ProjectedStop {
   at: Instant;
-  fuel: FuelAdded;
+  /** Gallons expected to go in. */
   gallons: number;
+  /** True for a full tank, false for a splash of only what is needed to finish. */
+  toFull: boolean;
   jugs: number;
   /** How far the fuel added at this stop is expected to take the car. */
   coversUntil: Instant;

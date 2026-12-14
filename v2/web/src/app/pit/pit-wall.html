@@ -125,34 +125,16 @@
         <form class="panel" (ngSubmit)="saveStop(car.id)">
           <div class="field">
             <span class="k">Fuel</span>
-            <div class="seg">
-              <button type="button" [class.on]="logFuel === 'none'" (click)="logFuel = 'none'">
-                None
-              </button>
-              <button type="button" [class.on]="logFuel === 'full'" (click)="logFuel = 'full'">
-                Full
-              </button>
-              <button
-                type="button"
-                [class.on]="logFuel === 'partial' && logGallons === store.jugSizeGal"
-                (click)="jugs(1)"
-              >
-                1 jug
-              </button>
-              <button
-                type="button"
-                [class.on]="logFuel === 'partial' && logGallons === 2 * store.jugSizeGal"
-                (click)="jugs(2)"
-              >
-                2 jugs
-              </button>
-            </div>
-            @if (logFuel === 'partial') {
-              <label
-                ><input type="number" name="gal" min="0.5" step="0.5" [(ngModel)]="logGallons" />
-                gal</label
-              >
-            }
+            <label
+              ><input type="number" name="gal" min="0" step="0.1" [(ngModel)]="logGallons" />
+              gal</label
+            >
+            <button type="button" (click)="addJug()">+{{ store.jugSizeGal }} jug</button>
+            <button type="button" (click)="noFuel()">None</button>
+            <label class="check"
+              ><input type="checkbox" name="full" [(ngModel)]="logFull" [disabled]="!logGallons" />
+              Filled to full</label
+            >
           </div>
           <label class="field">
             <span class="k">Driver</span>
@@ -167,7 +149,9 @@
               }
             </select>
           </label>
-          <button type="submit" class="primary">Save stop at {{ elapsed(store.now()) }}</button>
+          <button type="submit" class="primary" [disabled]="logGallons === null || logGallons < 0">
+            Save stop at {{ elapsed(store.now()) }}
+          </button>
         </form>
       }
 

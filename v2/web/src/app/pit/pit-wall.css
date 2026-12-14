@@ -499,3 +499,10 @@ select {
   pointer-events: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-basis: 100%;
+  padding-left: 3.9rem;
+}
