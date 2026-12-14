@@ -1,0 +1,17 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: #1b1d22;
+  color: #eee;
+}
+.brand { font-weight: 600; }
+nav { display: flex; gap: 0.75rem; }
+nav a { color: #bbb; text-decoration: none; }
+nav a.active { color: #fff; border-bottom: 2px solid #e5484d; }
+.spacer { flex: 1; }
+.user, .team { color: #bbb; }
+main { padding: 1rem; }
+.muted { color: #888; }
+.error { color: #e5484d; }

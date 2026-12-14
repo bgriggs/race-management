@@ -1,0 +1,36 @@
+<header class="bar">
+  <span class="brand">Race Management</span>
+  <nav>
+    <a routerLink="/races" routerLinkActive="active">Races</a>
+    <a routerLink="/cars" routerLinkActive="active">Cars</a>
+  </nav>
+  <span class="spacer"></span>
+  @if (session.teams().length > 1) {
+    <select aria-label="Team" [value]="session.team()?.id" (change)="onTeamChange($event)">
+      @for (t of session.teams(); track t.id) {
+        <option [value]="t.id">{{ t.name }}</option>
+      }
+    </select>
+  } @else if (session.team(); as team) {
+    <span class="team">{{ team.name }}</span>
+  }
+  <span class="user">{{ session.me()?.displayName }}</span>
+  <button type="button" (click)="session.logout()">Sign out</button>
+</header>
+
+<main>
+  @switch (true) {
+    @case (session.me() === undefined) {
+      <p class="muted">Loading...</p>
+    }
+    @case (session.me() === null) {
+      <p class="error">Could not reach the server.</p>
+    }
+    @case (session.team() === null) {
+      <p>Your account ({{ session.me()?.email ?? 'no verified email' }}) is not on a team yet. Ask a team admin to add you.</p>
+    }
+    @default {
+      <router-outlet />
+    }
+  }
+</main>

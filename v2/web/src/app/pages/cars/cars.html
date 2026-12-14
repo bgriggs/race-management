@@ -1,0 +1,27 @@
+<h1>Cars</h1>
+
+<form (ngSubmit)="add()" class="row">
+  <input name="number" placeholder="Number" maxlength="6" required [(ngModel)]="number" />
+  <input name="name" placeholder="Name (optional)" [(ngModel)]="name" />
+  <button type="submit" [disabled]="!number.trim()">Add car</button>
+</form>
+@if (error(); as e) {
+  <p class="error">{{ e }}</p>
+}
+
+@if (cars.isLoading()) {
+  <p class="muted">Loading...</p>
+} @else if (cars.error()) {
+  <p class="error">Could not load cars.</p>
+} @else {
+  <table>
+    <thead><tr><th>Number</th><th>Name</th></tr></thead>
+    <tbody>
+      @for (car of cars.value(); track car.id) {
+        <tr><td>{{ car.number }}</td><td>{{ car.name }}</td></tr>
+      } @empty {
+        <tr><td colspan="2" class="muted">No cars yet.</td></tr>
+      }
+    </tbody>
+  </table>
+}

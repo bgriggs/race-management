@@ -1,0 +1,18 @@
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+import { Session } from './core/session';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App {
+  protected readonly session = inject(Session);
+
+  protected onTeamChange(event: Event): void {
+    this.session.selectTeam((event.target as HTMLSelectElement).value);
+  }
+}

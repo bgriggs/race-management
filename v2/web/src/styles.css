@@ -1,0 +1,14 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #111316;
+  color: #e6e6e6;
+}
+body { margin: 0; }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+table { border-collapse: collapse; min-width: 24rem; }
+th, td { text-align: left; padding: 0.35rem 0.75rem; border-bottom: 1px solid #2a2d33; }
+.row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+input, select, button { font: inherit; padding: 0.3rem 0.5rem; }
+.muted { color: #888; }
+.error { color: #e5484d; }

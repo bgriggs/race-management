@@ -1,0 +1,15 @@
+# Local development dependencies for the v2 stack.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: race
+      POSTGRES_PASSWORD: race
+      POSTGRES_DB: race
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  pgdata:
