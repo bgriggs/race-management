@@ -209,20 +209,20 @@ export class PitWall {
           now,
           a.emptyAt.expected,
           `${this.mins(a.minutes.expected)} left`,
-          `Expected to run dry at ${this.elapsed(a.emptyAt.expected)} if it stays green`,
+          `Expected to run dry ${this.when(a.emptyAt.expected)} if it stays green`,
         ),
         fuelSpread: this.bar(
           a.emptyAt.min,
           a.emptyAt.max,
           '',
-          `Could run dry between ${this.elapsed(a.emptyAt.min)} and ${this.elapsed(a.emptyAt.max)}`,
+          `Could run dry ${this.countdown(a.emptyAt.min)} at the earliest and ${this.countdown(a.emptyAt.max)} at the latest (${this.clock(a.emptyAt.min)} to ${this.clock(a.emptyAt.max)})`,
         ),
         planned: s.projectedStops.map((p) =>
           this.bar(
             p.at,
             p.coversUntil,
             this.stopLabel(p),
-            `Stop at ${this.elapsed(p.at)} (${this.clock(p.at)}): ${p.toFull ? 'fill it, about' : 'splash of'} ${this.gal(p.gallons)} gal, ${p.jugs} ${p.jugs === 1 ? 'jug' : 'jugs'}`,
+            `Stop ${this.when(p.at)}: ${p.toFull ? 'fill it, about' : 'splash of'} ${this.gal(p.gallons)} gal, ${p.jugs} ${p.jugs === 1 ? 'jug' : 'jugs'}`,
           ),
         ),
         cautionWindow:
@@ -231,7 +231,7 @@ export class PitWall {
                 cautionFrom,
                 s.pitBy,
                 'Caution stop is free',
-                `From ${this.elapsed(cautionFrom)} a stop under caution does not add a stop`,
+                `A stop under caution does not add a stop, starting ${cautionFrom <= now ? 'now' : this.when(cautionFrom)}`,
               )
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
@@ -287,6 +287,17 @@ export class PitWall {
   protected mins(minutes: number): string {
     const m = Math.max(0, Math.round(minutes));
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  }
+
+  /** How far off a time is, which is the number the crew acts on. */
+  protected countdown(t: Instant): string {
+    const m = this.minutesUntil(t);
+    return m >= 0.5 ? `in ${this.mins(m)}` : m > -0.5 ? 'now' : `${this.mins(-m)} ago`;
+  }
+
+  /** A time ahead: the countdown first, then the time of day. */
+  protected when(t: Instant): string {
+    return `${this.countdown(t)} (${this.clock(t)})`;
   }
 
   protected minutesUntil(t: Instant): number {
@@ -360,7 +371,7 @@ export class PitWall {
     if (c.stopsIfPit <= c.stopsIfStay) {
       return `${fill} Stop count stays at ${c.stopsIfStay}.`;
     }
-    const free = c.windowOpensAt === null ? '' : ` Free from ${this.elapsed(c.windowOpensAt)}.`;
+    const free = c.windowOpensAt === null ? '' : ` Free ${this.when(c.windowOpensAt)}.`;
     return `${fill} Adds a stop: ${c.stopsIfPit} instead of ${c.stopsIfStay}.${free}`;
   }
 

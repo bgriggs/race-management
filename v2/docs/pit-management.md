@@ -53,3 +53,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - A fuel jug is always 6 gallons, for every car. It is a fixed value, not a setting.
 - The team runs one or two cars in a race. The board keeps full-height rows, one per car, with no compact or summary layout.
 - When race data shows a car in the pits, its row shows "In pits" with a running timer. No dialog opens by itself. Log stop opens that stop while the car is in the box, so the fuel can be typed during the stop. The "Fuel not recorded" banner appears only once the car has left without it.
+- A time ahead is shown as a countdown first, then the time of day, as in "in 56 min · 2:05 PM". Race time comes last and small, because the timeline axis is in race time. Times in the past (stops, stints, flags) stay in race time.

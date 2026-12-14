@@ -302,7 +302,7 @@
           <div class="pit-by" [class.planned]="s.pitByReason === 'planned'" [style.left.%]="p.left">
             <span
               >{{ s.pitByReason === 'planned' ? 'Planned' : 'Pit by' }}
-              {{ elapsed(s.pitBy!) }}</span
+              {{ countdown(s.pitBy!) }}</span
             >
           </div>
         }
@@ -314,8 +314,8 @@
           <dt>Pit by</dt>
           <dd>
             @if (s.pitBy !== null) {
-              <b>{{ elapsed(s.pitBy) }}</b> in {{ mins(minutesUntil(s.pitBy)) }} ·
-              {{ clock(s.pitBy) }}
+              <b>{{ countdown(s.pitBy) }}</b> · {{ clock(s.pitBy) }}
+              <small>race {{ elapsed(s.pitBy) }}</small>
               @if (s.pitByReason === 'planned') {
                 <span class="tag">set by crew</span>
               }
@@ -331,8 +331,9 @@
               @if (s.stretchTo >= store.raceEnd) {
                 The finish, with no reserve
               } @else {
-                <b>{{ elapsed(s.stretchTo) }}</b> in {{ mins(minutesUntil(s.stretchTo)) }}, no
-                reserve
+                <b>{{ countdown(s.stretchTo) }}</b> · {{ clock(s.stretchTo) }}
+                <small>race {{ elapsed(s.stretchTo) }}</small
+                >, no reserve
               }
             </dd>
           </div>
@@ -471,7 +472,7 @@
           <button type="button" (click)="setPlannedPit(car.id)">Set</button>
           @if (store.planFor(car.id).plannedPitAt; as planned) {
             <button type="button" (click)="store.setPlannedPit(car.id, null)">
-              Clear ({{ elapsed(planned) }})
+              Clear ({{ when(planned) }})
             </button>
           }
         </div>

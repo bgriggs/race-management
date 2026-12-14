@@ -756,3 +756,9 @@ button.unrec {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.facts small {
+  margin-left: 0.25rem;
+  color: var(--ink-2);
+  font-size: 0.7rem;
+}
