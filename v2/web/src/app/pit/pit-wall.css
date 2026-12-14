@@ -550,3 +550,24 @@ select {
 .panel .seg {
   padding-left: 3.9rem;
 }
+
+.corr {
+  margin: 0.4rem 0;
+  font-size: 0.8rem;
+}
+.corr ul {
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+}
+.corr li {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+  padding: 0.05rem 0.35rem;
+  color: var(--ink-2);
+}
+.corr b {
+  color: var(--ink);
+  font-weight: 600;
+}

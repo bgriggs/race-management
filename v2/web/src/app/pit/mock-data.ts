@@ -4,7 +4,7 @@
 //   #7   ECU and level sender, but the car has gone quiet (comms lost)
 //   #119 no fuel telemetry at all, time only
 
-import { fuelWindows, greenMinutes } from './engine';
+import { greenMinutes } from './engine';
 import {
   Car,
   CarInput,
@@ -61,7 +61,7 @@ export const MOCK_CARS: Car[] = [
       baselineRangeMinutes: 105,
       reserveMinutes: 3,
       sources: [
-        { kind: 'flowMeter', enabled: true, adjustmentFactor: 1.03 },
+        { kind: 'flowMeter', enabled: true, adjustmentFactor: 1 },
         { kind: 'ecu', enabled: true, adjustmentFactor: 0.95 },
         { kind: 'time', enabled: true, adjustmentFactor: 1 },
       ],
@@ -115,52 +115,6 @@ export const MOCK_STINTS: Stint[] = [
   { id: 's6', carId: 'car-119', driverId: 'd-kim', start: at(84), end: null, source: 'assumed' },
 ];
 
-export const MOCK_STOPS: PitStop[] = [
-  // #42: one full stop with a driver change.
-  {
-    id: 'p1',
-    carId: 'car-42',
-    pitIn: at(98),
-    pitOut: at(100),
-    fuel: { gallons: 13, filledToFull: true },
-    source: 'geofence',
-  },
-  // #7: a stop-and-go for fuel in the middle of Dana's stint, then a driver change with no fuel.
-  {
-    id: 'p2',
-    carId: 'car-7',
-    pitIn: at(112),
-    pitOut: at(113.5),
-    fuel: { gallons: 15.9, filledToFull: true },
-    source: 'geofence',
-  },
-  {
-    id: 'p3',
-    carId: 'car-7',
-    pitIn: at(158),
-    pitOut: at(160),
-    fuel: { gallons: 0, filledToFull: false },
-    source: 'geofence',
-  },
-  // #119: full stop with a driver change, then a splash taken under the code 60.
-  {
-    id: 'p4',
-    carId: 'car-119',
-    pitIn: at(84),
-    pitOut: at(86),
-    fuel: { gallons: 11.5, filledToFull: true },
-    source: 'manual',
-  },
-  {
-    id: 'p5',
-    carId: 'car-119',
-    pitIn: at(166),
-    pitOut: at(167),
-    fuel: { gallons: 6, filledToFull: false },
-    source: 'manual',
-  },
-];
-
 export const MOCK_LAP_SECONDS: Record<string, number | null> = {
   'car-42': 128,
   'car-7': 131,
@@ -168,41 +122,121 @@ export const MOCK_LAP_SECONDS: Record<string, number | null> = {
 };
 
 /** What each mock car really does, hidden from the strategy calculation. */
-const TRUTH: Record<string, { burnFactor: number; commsLostAt: Instant | null }> = {
-  'car-42': { burnFactor: 0.97, commsLostAt: null },
-  'car-7': { burnFactor: 1.04, commsLostAt: at(172) },
-  'car-119': { burnFactor: 1.0, commsLostAt: null },
+interface Truth {
+  /** Real fuel burn against the configured baseline. */
+  burnFactor: number;
+  commsLostAt: Instant | null;
+  /** What each sensor reports for one real gallon used. */
+  sensorBias: { flowMeter?: number; ecu?: number };
+}
+
+const TRUTH: Record<string, Truth> = {
+  'car-42': { burnFactor: 0.97, commsLostAt: null, sensorBias: { flowMeter: 0.97, ecu: 1.08 } },
+  'car-7': { burnFactor: 1.04, commsLostAt: at(172), sensorBias: { ecu: 1.1 } },
+  'car-119': { burnFactor: 0.95, commsLostAt: null, sensorBias: {} },
 };
 
-/** Fakes the fuel readings a car would be sending at `now`. */
-export function mockTelemetry(
-  input: Omit<CarInput, 'telemetry'>,
-  flags: FlagPeriod[],
-  now: Instant,
-): FuelTelemetry {
-  const cfg = input.car.fuel;
-  const kinds = cfg.sources.map((s) => s.kind);
-  const hasSensors = kinds.some((k) => k !== 'time');
-  if (!hasSensors) return { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
+type History = Pick<CarInput, 'car' | 'drivers' | 'stints' | 'stops'>;
 
-  const truth = TRUTH[input.car.id];
-  const sampleAt = truth.commsLostAt !== null && now > truth.commsLostAt ? truth.commsLostAt : now;
-  const empty: FuelTelemetry = { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
-  const window = fuelWindows({ ...input, telemetry: empty }, MOCK_RACE, flags, sampleAt).at(-1)!;
-  const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
-  const usedTrue =
-    baseRate * truth.burnFactor * greenMinutes(window.start, sampleAt, flags, cfg, input);
+/** The fuel really on board at `t`, and what was really used since the last fuel stop. */
+function trueFuel(h: History, flags: FlagPeriod[], t: Instant): { used: number; level: number } {
+  const cfg = h.car.fuel;
+  const rate = (cfg.tankCapacityGal / cfg.baselineRangeMinutes) * TRUTH[h.car.id].burnFactor;
+  const burned = (from: Instant, to: Instant) => rate * greenMinutes(from, to, flags, cfg, h);
+  let level = cfg.tankCapacityGal;
+  let from = MOCK_RACE.startsAt;
+  const fuelStops = h.stops
+    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= t)
+    .sort((a, b) => a.pitIn - b.pitIn);
+  for (const stop of fuelStops) {
+    level = Math.max(0, level - burned(from, stop.pitIn));
+    level = stop.fuel.filledToFull
+      ? cfg.tankCapacityGal
+      : Math.min(cfg.tankCapacityGal, level + stop.fuel.gallons);
+    from = stop.pitOut ?? stop.pitIn;
+  }
+  const used = burned(from, t);
+  return { used, level: Math.max(0, level - used) };
+}
 
-  const telemetry: FuelTelemetry = { receivedAt: sampleAt, usedSinceFillGal: {}, levelGal: null };
-  for (const source of cfg.sources) {
+/** What the fuel-used sensors would have counted for `used` real gallons. */
+function sensorReadings(car: Car, used: number): { flowMeter?: number; ecu?: number } {
+  const out: { flowMeter?: number; ecu?: number } = {};
+  for (const source of car.fuel.sources) {
     if (source.kind === 'flowMeter' || source.kind === 'ecu') {
-      // Report so that applying the adjustment factor lands back on the truth.
-      telemetry.usedSinceFillGal[source.kind] = usedTrue / source.adjustmentFactor;
-    }
-    if (source.kind === 'levelSender') {
-      const slosh = 0.8 * Math.sin(sampleAt / 97_000);
-      telemetry.levelGal = Math.max(0, window.startFuelGal - usedTrue + slosh);
+      out[source.kind] = used * (TRUTH[car.id].sensorBias[source.kind] ?? 1);
     }
   }
-  return telemetry;
+  return out;
 }
+
+/** Fakes the fuel readings a car would be sending at `now`. */
+export function mockTelemetry(h: History, flags: FlagPeriod[], now: Instant): FuelTelemetry {
+  const hasSensors = h.car.fuel.sources.some((s) => s.kind !== 'time');
+  if (!hasSensors) return { receivedAt: null, usedSinceFillGal: {}, levelGal: null };
+
+  const lostAt = TRUTH[h.car.id].commsLostAt;
+  const sampleAt = lostAt !== null && now > lostAt ? lostAt : now;
+  const fuel = trueFuel(h, flags, sampleAt);
+  const hasLevel = h.car.fuel.sources.some((s) => s.kind === 'levelSender');
+  return {
+    receivedAt: sampleAt,
+    usedSinceFillGal: sensorReadings(h.car, fuel.used),
+    // A level sender sloshes around the real level.
+    levelGal: hasLevel ? Math.max(0, fuel.level + 0.8 * Math.sin(sampleAt / 97_000)) : null,
+  };
+}
+
+/** A stop as scripted for the mock race. `fill` is 'full', or the gallons of a splash. */
+interface ScriptedStop {
+  id: string;
+  carId: string;
+  pitIn: Instant;
+  pitOut: Instant;
+  fill: 'full' | number;
+  source: PitStop['source'];
+}
+
+const SCRIPT: ScriptedStop[] = [
+  // #42: one full stop with a driver change.
+  { id: 'p1', carId: 'car-42', pitIn: at(98), pitOut: at(100), fill: 'full', source: 'geofence' },
+  // #7: a stop-and-go for fuel in the middle of Dana's stint, then a driver change with no fuel.
+  { id: 'p2', carId: 'car-7', pitIn: at(112), pitOut: at(113.5), fill: 'full', source: 'geofence' },
+  { id: 'p3', carId: 'car-7', pitIn: at(158), pitOut: at(160), fill: 0, source: 'geofence' },
+  // #119: full stop with a driver change, then a splash taken under the code 60.
+  { id: 'p4', carId: 'car-119', pitIn: at(84), pitOut: at(86), fill: 'full', source: 'manual' },
+  { id: 'p5', carId: 'car-119', pitIn: at(166), pitOut: at(167), fill: 6, source: 'manual' },
+];
+
+/**
+ * Turns the script into stops the way the crew would have logged them: the gallons a full
+ * fill really took, and what the sensors had counted on the way in.
+ */
+function buildStops(): PitStop[] {
+  const stops: PitStop[] = [];
+  for (const s of [...SCRIPT].sort((a, b) => a.pitIn - b.pitIn)) {
+    const car = MOCK_CARS.find((c) => c.id === s.carId)!;
+    const history: History = {
+      car,
+      drivers: MOCK_DRIVERS,
+      stints: MOCK_STINTS.filter((st) => st.carId === s.carId),
+      stops: stops.filter((p) => p.carId === s.carId),
+    };
+    const fuel = trueFuel(history, MOCK_FLAGS, s.pitIn);
+    const lostAt = TRUTH[s.carId].commsLostAt;
+    const gallons =
+      s.fill === 'full' ? Math.round((car.fuel.tankCapacityGal - fuel.level) * 10) / 10 : s.fill;
+    stops.push({
+      id: s.id,
+      carId: s.carId,
+      pitIn: s.pitIn,
+      pitOut: s.pitOut,
+      fuel: { gallons, filledToFull: s.fill === 'full' },
+      reportedUsedGal: lostAt !== null && s.pitIn > lostAt ? {} : sensorReadings(car, fuel.used),
+      source: s.source,
+    });
+  }
+  return stops;
+}
+
+export const MOCK_STOPS: PitStop[] = buildStops();

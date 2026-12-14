@@ -126,7 +126,9 @@ export class PitStore {
   setAdjustment(carId: string, index: number, factor: number): void {
     if (!(factor > 0)) return;
     this.patchSources(carId, (sources) =>
-      sources.map((s, i) => (i === index ? { ...s, adjustmentFactor: factor } : s)),
+      sources.map((s, i) =>
+        i === index ? { ...s, adjustmentFactor: factor, factorSetAt: this.now() } : s,
+      ),
     );
   }
 
@@ -134,9 +136,18 @@ export class PitStore {
   logStop(carId: string, fuel: FuelAdded, driverId: string | null): void {
     const now = this.now();
     const id = `${carId}-${now}`;
+    // Keep what the sensors had counted on the way in, if the car is still talking to us.
+    const input = this.inputs().find((i) => i.car.id === carId);
+    const tel = input?.telemetry;
+    const fresh =
+      !!input &&
+      !!tel &&
+      tel.receivedAt !== null &&
+      (now - tel.receivedAt) / 1000 <= input.car.fuel.telemetryStaleSeconds;
+    const reportedUsedGal = fresh ? { ...tel.usedSinceFillGal } : {};
     this.allStops.update((stops) => [
       ...stops,
-      { id: `p-${id}`, carId, pitIn: now, pitOut: now, fuel, source: 'manual' },
+      { id: `p-${id}`, carId, pitIn: now, pitOut: now, fuel, reportedUsedGal, source: 'manual' },
     ]);
     if (driverId !== null) {
       this.allStints.update((stints) => [

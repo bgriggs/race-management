@@ -1,7 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { CarInput, CarStrategy, FuelWindow, Instant, ProjectedStop, RangeSource } from './models';
+import {
+  CarInput,
+  CarStrategy,
+  Correction,
+  FuelSourceConfig,
+  FuelWindow,
+  Instant,
+  ProjectedStop,
+  RangeSource,
+} from './models';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
 
@@ -50,6 +59,7 @@ interface Row {
   cautionWindow: Bar | null;
   pitBy: Bar | null;
   lastStop: string | null;
+  corrections: { label: string; from: string; to: string; tip: string }[];
 }
 
 type Panel = { carId: string; kind: 'adjust' | 'log' };
@@ -186,6 +196,7 @@ export class PitWall {
               )
             : null,
         pitBy: s.pitBy === null ? null : this.bar(s.pitBy, s.pitBy, '', ''),
+        corrections: s.corrections.map((c) => this.correctionRow(c)),
         lastStop: first ? this.stopLabel(s.projectedStops[s.projectedStops.length - 1]) : null,
       };
     });
@@ -243,10 +254,30 @@ export class PitWall {
   /** What a finished fuel window used: measured when it ended with a fill to full. */
   private usedLabel(w: FuelWindow): string {
     if (w.modelUsedGal === null) return '';
-    const model = `time model says ${this.gal(w.modelUsedGal)} gal`;
     return w.measuredUsedGal === null
-      ? `Used about ${this.gal(w.modelUsedGal)} gal (time model, not measured).`
-      : `Used ${this.gal(w.measuredUsedGal)} gal measured, ${model}.`;
+      ? `Used about ${this.gal(w.modelUsedGal)} gal (estimated, not measured).`
+      : `Used ${this.gal(w.measuredUsedGal)} gal, measured by the fill that followed.`;
+  }
+
+  /** One automatic correction, as a before and after with the evidence in the hover text. */
+  private correctionRow(c: Correction): Row['corrections'][number] {
+    const range = c.target === 'baselineRangeMinutes';
+    const fmt = (x: number) => (range ? `${Math.round(x)} min` : `×${x.toFixed(2)}`);
+    const label =
+      c.target === 'baselineRangeMinutes' ? 'Full tank range' : `${SOURCE_LABEL[c.target]} factor`;
+    const fills = c.fills === 1 ? 'the fill' : `${c.fills} fills`;
+    return {
+      label,
+      from: fmt(c.configured),
+      to: fmt(c.inUse),
+      tip: `${this.gal(c.measuredGal)} gal went in over ${fills} to full, last at ${this.elapsed(c.lastFillAt)}. The ${range ? 'time model' : 'sensor'} said ${this.gal(c.estimatedGal)} gal for the same running.`,
+    };
+  }
+
+  /** The adjustment factor the estimates are using, which a fill may have corrected. */
+  protected factorInUse(s: CarStrategy, src: FuelSourceConfig): string {
+    const corrected = s.corrections.find((c) => c.target === src.kind)?.inUse;
+    return (corrected ?? src.adjustmentFactor).toFixed(3);
   }
 
   /** The numbers behind the caution call: what a fill takes, what it buys and what it costs. */

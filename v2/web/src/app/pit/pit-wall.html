@@ -104,6 +104,22 @@
         }
       </ol>
 
+      @if (row.corrections.length) {
+        <div class="corr">
+          <span class="k">Corrected from full fills</span>
+          <ul>
+            @for (c of row.corrections; track c.label) {
+              <li [appTip]="c.tip">
+                <span>{{ c.label }}</span>
+                <span
+                  >{{ c.from }} → <b>{{ c.to }}</b></span
+                >
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
       @if (s.warning) {
         <p class="warning">⚠ {{ s.warning }}</p>
       }
@@ -231,7 +247,7 @@
                       step="0.01"
                       min="0.5"
                       max="1.5"
-                      [value]="src.adjustmentFactor"
+                      [value]="factorInUse(s, src)"
                       (change)="setAdjustment(car.id, i, $event)"
                   /></label>
                 }

@@ -57,14 +57,23 @@ export interface FuelSourceConfig {
   /**
    * Multiplier applied to what the sensor reports, learned from how much fuel actually
    * went in at a stop. 1.03 means the sensor reads 3% low. Unused for `time`.
+   * This is the starting value: once a fill to full has been measured, the factor in use
+   * is corrected automatically (see `Correction`).
    */
   adjustmentFactor: number;
+  /** When the crew last typed the factor. Fills before this do not override it. */
+  factorSetAt?: Instant;
 }
 
 export interface CarFuelConfig {
   tankCapacityGal: number;
-  /** Minutes a full tank lasts at green-flag pace with a baseline driver. */
+  /**
+   * Minutes a full tank lasts at green-flag pace with a baseline driver. A starting value,
+   * corrected automatically from fills to full like the sensor factors.
+   */
   baselineRangeMinutes: number;
+  /** When the crew last typed the baseline. Fills before this do not override it. */
+  baselineSetAt?: Instant;
   /** Margin kept in hand when recommending a pit time. */
   reserveMinutes: number;
   /** In priority order. The first enabled source with fresh data drives the range. */
@@ -127,6 +136,12 @@ export interface PitStop {
   /** Null while the car is still in the box. */
   pitOut: Instant | null;
   fuel: FuelAdded;
+  /**
+   * What each fuel-used sensor had counted since the previous fuel stop, captured at pit
+   * in. Empty when there was no fresh data. Compared with the gallons that went in, this is
+   * what corrects the sensor's adjustment factor.
+   */
+  reportedUsedGal: { flowMeter?: number; ecu?: number };
   source: EventSource;
 }
 
@@ -197,6 +212,28 @@ export interface RangeEstimate {
 }
 
 /** The time between two fuel stops (or the race start and the first one). */
+export type CorrectionTarget = 'baselineRangeMinutes' | 'flowMeter' | 'ecu';
+
+/**
+ * An automatic correction learned from fills to full. Between two full tanks the gallons
+ * that went in are exactly what the car used, so comparing that with what a source said
+ * over the same running gives the value the source should have had.
+ */
+export interface Correction {
+  target: CorrectionTarget;
+  /** The value the crew configured. */
+  configured: number;
+  /** The corrected value the estimates now use. */
+  inUse: number;
+  /** Gallons measured going in over the fills this is based on. */
+  measuredGal: number;
+  /** What the source said was used over the same running, with the configured value. */
+  estimatedGal: number;
+  /** How many fills to full this is based on. */
+  fills: number;
+  lastFillAt: Instant;
+}
+
 export interface FuelWindow {
   start: Instant;
   /** Null for the window the car is in now. */
@@ -260,6 +297,8 @@ export interface CarStrategy {
   stretchTo: Instant | null;
   /** Set when the crew's planned pit time is later than the fuel is likely to last. */
   warning: string | null;
+  /** What fills to full have corrected so far in this race. Empty until the first one. */
+  corrections: Correction[];
   /** Gallons a fill to full would take right now. The default amount when logging a stop. */
   gallonsToFull: number;
   projectedStops: ProjectedStop[];

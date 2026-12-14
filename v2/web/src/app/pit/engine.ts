@@ -8,6 +8,7 @@ import {
   CarInput,
   CarStrategy,
   CautionAdvice,
+  Correction,
   Driver,
   Flag,
   FlagPeriod,
@@ -246,14 +247,122 @@ function cautionAdvice(
   return { call: now >= windowOpensAt ? 'pit' : 'stay', ...numbers, windowOpensAt };
 }
 
-export function computeStrategy(
+/** A fill needs at least this much running behind it before it corrects anything. */
+const MIN_MINUTES_FOR_CORRECTION = 5;
+
+/**
+ * Works out what the fills to full so far say the baseline range and the sensor factors
+ * should have been. Between two full tanks, the gallons added are exactly what was used.
+ */
+export function calibrate(
   input: CarInput,
+  race: Race,
+  flags: FlagPeriod[],
+  now: Instant,
+): Correction[] {
+  const cfg = input.car.fuel;
+  const sensors = ['flowMeter', 'ecu'] as const;
+  const stops = input.stops
+    .filter((s) => s.fuel.gallons > 0 && s.pitIn <= now)
+    .sort((a, b) => a.pitIn - b.pitIn);
+
+  // One span per pair of full tanks, starting with the full tank at the race start.
+  const spans: {
+    closedAt: Instant;
+    measured: number;
+    green: number;
+    raw: Record<(typeof sensors)[number], number | null>;
+  }[] = [];
+  let from = race.startsAt;
+  let measured = 0;
+  let green = 0;
+  let raw: Record<(typeof sensors)[number], number | null> = { flowMeter: 0, ecu: 0 };
+  for (const stop of stops) {
+    green += greenMinutes(from, stop.pitIn, flags, cfg, input);
+    measured += stop.fuel.gallons;
+    for (const k of sensors) {
+      const reading = stop.reportedUsedGal[k];
+      // One stop without a reading leaves a hole, so the span cannot correct that sensor.
+      const sum = raw[k];
+      raw[k] = sum === null || reading === undefined ? null : sum + reading;
+    }
+    from = stop.pitOut ?? stop.pitIn;
+    if (stop.fuel.filledToFull) {
+      if (green >= MIN_MINUTES_FOR_CORRECTION) {
+        spans.push({ closedAt: stop.pitIn, measured, green, raw });
+      }
+      measured = 0;
+      green = 0;
+      raw = { flowMeter: 0, ecu: 0 };
+    }
+  }
+
+  const corrections: Correction[] = [];
+  const sum = <T>(items: T[], f: (x: T) => number) => items.reduce((a, x) => a + f(x), 0);
+
+  const forBaseline = spans.filter((s) => s.closedAt > (cfg.baselineSetAt ?? -Infinity));
+  if (forBaseline.length > 0) {
+    const gallons = sum(forBaseline, (s) => s.measured);
+    const minutes = sum(forBaseline, (s) => s.green);
+    corrections.push({
+      target: 'baselineRangeMinutes',
+      configured: cfg.baselineRangeMinutes,
+      inUse: (cfg.tankCapacityGal * minutes) / gallons,
+      measuredGal: gallons,
+      estimatedGal: (minutes * cfg.tankCapacityGal) / cfg.baselineRangeMinutes,
+      fills: forBaseline.length,
+      lastFillAt: forBaseline[forBaseline.length - 1].closedAt,
+    });
+  }
+
+  for (const k of sensors) {
+    const config = cfg.sources.find((s) => s.kind === k);
+    if (!config) continue;
+    const usable = spans.filter(
+      (s) => s.closedAt > (config.factorSetAt ?? -Infinity) && (s.raw[k] ?? 0) > 0,
+    );
+    if (usable.length === 0) continue;
+    const gallons = sum(usable, (s) => s.measured);
+    const reported = sum(usable, (s) => s.raw[k]!);
+    corrections.push({
+      target: k,
+      configured: config.adjustmentFactor,
+      inUse: gallons / reported,
+      measuredGal: gallons,
+      estimatedGal: reported * config.adjustmentFactor,
+      fills: usable.length,
+      lastFillAt: usable[usable.length - 1].closedAt,
+    });
+  }
+  return corrections;
+}
+
+/** The fuel config with the corrected values in place of the configured ones. */
+export function applyCorrections(cfg: CarFuelConfig, corrections: Correction[]): CarFuelConfig {
+  const value = (target: Correction['target']) =>
+    corrections.find((c) => c.target === target)?.inUse;
+  return {
+    ...cfg,
+    baselineRangeMinutes: value('baselineRangeMinutes') ?? cfg.baselineRangeMinutes,
+    sources: cfg.sources.map((s) =>
+      s.kind === 'flowMeter' || s.kind === 'ecu'
+        ? { ...s, adjustmentFactor: value(s.kind) ?? s.adjustmentFactor }
+        : s,
+    ),
+  };
+}
+
+export function computeStrategy(
+  configured: CarInput,
   race: Race,
   flags: FlagPeriod[],
   now: Instant,
   jugSizeGal: number,
 ): CarStrategy {
-  const cfg = input.car.fuel;
+  // Everything below runs on the corrected values, not the configured ones.
+  const corrections = calibrate(configured, race, flags, now);
+  const cfg = applyCorrections(configured.car.fuel, corrections);
+  const input: CarInput = { ...configured, car: { ...configured.car, fuel: cfg } };
   const raceEnd = race.startsAt + race.durationMinutes * MIN;
   const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
   const fullRange = cfg.baselineRangeMinutes - cfg.reserveMinutes;
@@ -339,6 +448,7 @@ export function computeStrategy(
     pitByReason,
     stretchTo: pitBy === null ? null : active.emptyAt.expected,
     warning,
+    corrections,
     gallonsToFull,
     projectedStops,
     minutesShortOfSavingAStop,

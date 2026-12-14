@@ -73,6 +73,7 @@ describe('computeStrategy', () => {
         pitIn: 80 * MIN,
         pitOut: 80 * MIN,
         fuel: { gallons: 3, filledToFull: false },
+        reportedUsedGal: {},
         source: 'manual' as const,
       },
     ];
@@ -82,22 +83,52 @@ describe('computeStrategy', () => {
     expect(s.active.minutes.expected).toBeCloseTo(50);
   });
 
-  it('takes a fill to full as the measured fuel used', () => {
-    const stops = [
-      {
-        id: 'p',
-        carId: 'c',
-        pitIn: 80 * MIN,
-        pitOut: 80 * MIN,
-        fuel: { gallons: 8.6, filledToFull: true },
-        source: 'manual' as const,
-      },
-    ];
-    const s = computeStrategy(input({ stops }), race, [], 90 * MIN, 6);
-    expect(s.windows[0].modelUsedGal).toBeCloseTo(8);
-    expect(s.windows[0].measuredUsedGal).toBeCloseTo(8.6);
-    // Full tank at the stop, then 10 minutes of running.
-    expect(s.active.remainingGal).toBeCloseTo(9);
+  const fullFill = (reportedUsedGal: { flowMeter?: number } = {}) => [
+    {
+      id: 'p',
+      carId: 'c',
+      pitIn: 80 * MIN,
+      pitOut: 80 * MIN,
+      fuel: { gallons: 8.8, filledToFull: true },
+      reportedUsedGal,
+      source: 'manual' as const,
+    },
+  ];
+
+  it('corrects the baseline range from a fill to full', () => {
+    // 80 minutes should have used 8 gal, but 8.8 went in: a full tank lasts 90.9 min, not 100.
+    const s = computeStrategy(input({ stops: fullFill() }), race, [], 90 * MIN, 6);
+    expect(s.windows[0].measuredUsedGal).toBeCloseTo(8.8);
+    const c = s.corrections.find((x) => x.target === 'baselineRangeMinutes')!;
+    expect(c).toMatchObject({ configured: 100, fills: 1, lastFillAt: 80 * MIN });
+    expect(c.inUse).toBeCloseTo(90.91);
+    expect(c.estimatedGal).toBeCloseTo(8);
+    // Full at the stop, then 10 minutes at the corrected rate of 0.11 gal/min.
+    expect(s.active.remainingGal).toBeCloseTo(8.9);
+  });
+
+  it('corrects a sensor factor from a fill to full, unless the crew set it since', () => {
+    const withMeter = (factorSetAt?: number): CarInput =>
+      input({
+        car: {
+          ...car,
+          fuel: {
+            ...car.fuel,
+            sources: [{ kind: 'flowMeter', enabled: true, adjustmentFactor: 1, factorSetAt }],
+          },
+        },
+        stops: fullFill({ flowMeter: 8 }),
+        telemetry: { receivedAt: 90 * MIN, usedSinceFillGal: { flowMeter: 1 }, levelGal: null },
+      });
+    // The meter counted 8 gal and 8.8 went in, so it reads low by a factor of 1.1.
+    const s = computeStrategy(withMeter(), race, [], 90 * MIN, 6);
+    expect(s.corrections.find((x) => x.target === 'flowMeter')?.inUse).toBeCloseTo(1.1);
+    expect(s.active.source).toBe('flowMeter');
+    expect(s.active.remainingGal).toBeCloseTo(8.9);
+
+    const set = computeStrategy(withMeter(85 * MIN), race, [], 90 * MIN, 6);
+    expect(set.corrections.find((x) => x.target === 'flowMeter')).toBeUndefined();
+    expect(set.active.remainingGal).toBeCloseTo(9);
   });
 
   it('lets the crew override range and pit time', () => {
