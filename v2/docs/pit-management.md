@@ -57,7 +57,7 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - The big number on each car is the Pit by countdown ("Pit in 56 min"), with the time of day beside it. The range, its low and high, and the laps sit smaller underneath.
 - A stop can carry one optional free-text note, such as a tire or oil. There is no checklist of pit work. A stop with a note shows a pencil mark on the timeline, and the note is in its hover text.
 - Each car has a Race log button that opens a dialog with a table: the start and every stop, with race time, time of day, time on track before it, time in the box, fuel, driver and note. Each stop row can open that stop for editing. A summary line gives the stop count, gallons recorded and total time in the box.
-- A stop's times can be edited: when the car came in, as race time (h:mm or h:mm:ss), and how long it sat in the box. This works for detected stops and for stops logged by hand, and a new stop can be logged at an earlier time than now. The driver change made at the stop moves with it. A stop cannot be moved before the start, past now, or across the stop before or after it.
+- A stop's times can be edited: when the car came in, as time of day so nobody has to convert to race time, and how long it sat in the box. The race time shows beside it. In a session that runs past midnight the time is taken on the day nearest the stop. This works for detected stops and for stops logged by hand, and a new stop can be logged at an earlier time than now. The driver change made at the stop moves with it. A stop cannot be moved before the start, past now, or across the stop before or after it.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions

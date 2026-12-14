@@ -905,6 +905,11 @@ button.unrec {
   width: 4.5rem;
 }
 
+.field input[type='time'].at {
+  width: auto;
+  color-scheme: dark;
+}
+
 .field .aside {
   color: var(--ink-2);
 }

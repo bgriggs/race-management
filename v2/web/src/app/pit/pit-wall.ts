@@ -123,7 +123,8 @@ export class PitWall {
   protected logFull = false;
   protected logDriver = '';
   protected logNote = '';
-  // When the stop happened: race time as h:mm or h:mm:ss, and how long the car sat.
+  // When the stop happened: time of day as a time input holds it (HH:mm or HH:mm:ss), and
+  // how long the car sat.
   protected logAt = '';
   protected logBoxMin: number | null = 0;
   protected logBoxSec: number | null = 0;
@@ -318,6 +319,25 @@ export class PitWall {
     return `${this.logAt.trim()}|${this.logBoxMin ?? 0}|${this.logBoxSec ?? 0}`;
   }
 
+  /** A time of day as a time input wants it, with seconds only when they are not zero. */
+  private timeInput(t: Instant): string {
+    const d = new Date(t);
+    const p = (n: number) => String(n).padStart(2, '0');
+    const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    return d.getSeconds() === 0 ? hm : `${hm}:${p(d.getSeconds())}`;
+  }
+
+  /** Time of day for a message, with seconds only when they are not zero. */
+  private clockExact(t: Instant): string {
+    const second = new Date(t).getSeconds() === 0 ? undefined : ('2-digit' as const);
+    return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second });
+  }
+
+  /** The stop form asks for seconds only when the stop's time has them. */
+  protected get logAtSeconds(): boolean {
+    return this.logAt.length > 5;
+  }
+
   /**
    * The stop form's times, checked against the stops around it. `pitOut` is null for a car
    * still in the box. `problem` says why the times cannot be saved.
@@ -328,39 +348,58 @@ export class PitWall {
   ): {
     pitIn: Instant;
     pitOut: Instant | null;
-    clock: string;
+    /** The same moment as race time, to show beside the time of day. */
+    race: string;
     changed: boolean;
     problem: string | null;
   } {
     const changed = this.timeKey() !== this.logTimeWas;
     const inBox = !!stop && stop.pitOut === null;
-    const m = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(this.logAt.trim());
-    const fail = (problem: string) => ({ pitIn: 0, pitOut: null, clock: '', changed, problem });
-    if (!m) return fail('Type the race time as h:mm, such as 1:38.');
-    const pitIn =
-      this.store.race.startsAt +
-      (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) * 1000;
+    const now = this.store.now();
+    const start = this.store.race.startsAt;
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(this.logAt.trim());
+    if (!m) {
+      return {
+        pitIn: 0,
+        pitOut: null,
+        race: '',
+        changed,
+        problem: 'Set the time the car came in.',
+      };
+    }
+    // The typed time is on the day that puts it nearest the stop, or now for a new stop. A
+    // session can run past midnight, so that is not always the day the session started.
+    const near = stop?.pitIn ?? now;
+    const day = new Date(near);
+    day.setHours(Number(m[1]), Number(m[2]), Number(m[3] ?? 0), 0);
+    const DAY = 24 * 60 * MIN;
+    const days = [day.getTime() - DAY, day.getTime(), day.getTime() + DAY];
+    const inRange = days.filter((t) => t >= start && t <= now);
+    const pitIn = (inRange.length > 0 ? inRange : [day.getTime()]).reduce((a, t) =>
+      Math.abs(t - near) < Math.abs(a - near) ? t : a,
+    );
     const box = ((this.logBoxMin ?? 0) * 60 + (this.logBoxSec ?? 0)) * 1000;
     const pitOut = inBox ? null : pitIn + box;
-    const ok = { pitIn, pitOut, clock: this.clock(pitIn), changed, problem: null };
+    const ok = { pitIn, pitOut, race: this.raceTime(pitIn), changed, problem: null };
     // A stop nobody touched is saved as it is.
     if (stop && !changed) return ok;
     if (!(box >= 0)) return { ...ok, problem: 'Time in the box cannot be negative.' };
     const { earliest, latest, previous, next } = this.store.stopBounds(carId, stop ?? null);
+    if (pitIn > now) return { ...ok, race: '', problem: 'That time is still ahead.' };
     if (pitIn <= earliest) {
       return {
         ...ok,
+        race: previous ? ok.race : '',
         problem: previous
-          ? `The stop before this one ended at ${this.raceTime(earliest)}.`
-          : 'A stop has to be after the start.',
+          ? `The stop before this one ended at ${this.clockExact(earliest)}.`
+          : `A stop has to be after the start, at ${this.clockExact(start)}.`,
       };
     }
-    if (pitIn > this.store.now()) return { ...ok, problem: 'That time is still ahead.' };
     if ((pitOut ?? pitIn) > latest) {
       return {
         ...ok,
         problem: next
-          ? `That runs into the next stop, at ${this.raceTime(next.pitIn)}.`
+          ? `That runs into the next stop, at ${this.clockExact(next.pitIn)}.`
           : 'That has the car leaving after now.',
       };
     }
@@ -513,7 +552,7 @@ export class PitWall {
       this.fullTank(carId);
     }
     this.logNote = stop?.note ?? '';
-    this.logAt = this.raceTime(stop?.pitIn ?? this.store.now());
+    this.logAt = this.timeInput(stop?.pitIn ?? this.store.now());
     const boxSec = stop?.pitOut ? Math.round((stop.pitOut - stop.pitIn) / 1000) : 0;
     this.logBoxMin = Math.floor(boxSec / 60);
     this.logBoxSec = boxSec % 60;
@@ -552,7 +591,7 @@ export class PitWall {
             : stop.fuel === null
               ? 'record'
               : 'edit';
-    const at = this.elapsed(stop?.pitIn ?? this.store.now());
+    const at = this.clock(stop?.pitIn ?? this.store.now());
     const before = stop
       ? row.input.stints.find(
           (st) => st.start < stop.pitIn && (st.end === null || st.end >= stop.pitIn),

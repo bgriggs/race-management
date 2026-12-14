@@ -535,14 +535,15 @@
           <label class="k" for="stop-at">Pit in</label>
           <input
             id="stop-at"
-            type="text"
+            type="time"
             name="at"
             class="at"
-            inputmode="numeric"
-            autocomplete="off"
+            [step]="logAtSeconds ? 1 : 60"
             [(ngModel)]="logAt"
           />
-          <span class="aside">race time{{ time.clock ? ' · ' + time.clock : '' }}</span>
+          @if (time.race) {
+            <span class="aside">race time {{ time.race }}</span>
+          }
         </div>
         <div class="field">
           <span class="k">In box</span>
