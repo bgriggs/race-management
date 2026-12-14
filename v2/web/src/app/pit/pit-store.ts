@@ -185,7 +185,7 @@ export class PitStore {
   }
 
   /** Records a pit stop at the current mock time. `driverId` null means the driver stayed in. */
-  logStop(carId: string, fuel: FuelAdded, driverId: string | null): void {
+  logStop(carId: string, fuel: FuelAdded, driverId: string | null, note?: string): void {
     const now = this.now();
     const id = `${carId}-${now}`;
     // Keep what the sensors had counted on the way in, if the car is still talking to us.
@@ -199,7 +199,16 @@ export class PitStore {
     const reportedUsedGal = fresh ? { ...tel.usedSinceFillGal } : {};
     this.allStops.update((stops) => [
       ...stops,
-      { id: `p-${id}`, carId, pitIn: now, pitOut: now, fuel, reportedUsedGal, source: 'manual' },
+      {
+        id: `p-${id}`,
+        carId,
+        pitIn: now,
+        pitOut: now,
+        fuel,
+        reportedUsedGal,
+        source: 'manual',
+        note,
+      },
     ]);
     if (driverId !== null) {
       this.allStints.update((stints) => [
@@ -216,8 +225,8 @@ export class PitStore {
   }
 
   /** Records the fuel for a detected stop, or corrects the fuel on any stop. */
-  recordFuel(stopId: string, fuel: FuelAdded): void {
-    this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel } : s)));
+  recordFuel(stopId: string, fuel: FuelAdded, note?: string): void {
+    this.allStops.update((stops) => stops.map((s) => (s.id === stopId ? { ...s, fuel, note } : s)));
   }
 
   /** Removes a stop the crew logged by mistake, along with the driver change it made. */

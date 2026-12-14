@@ -465,6 +465,17 @@
             }
           </select>
         </label>
+        <label class="field">
+          <span class="k">Note</span>
+          <input
+            type="text"
+            name="note"
+            class="note"
+            maxlength="200"
+            placeholder="Optional, such as a tire or oil"
+            [(ngModel)]="logNote"
+          />
+        </label>
         <footer>
           @if (d.mode === 'edit' && d.stop!.source === 'manual') {
             <button type="button" class="danger" (click)="deleteStop(d.stop!)">Delete stop</button>

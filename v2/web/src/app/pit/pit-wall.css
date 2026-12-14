@@ -769,3 +769,11 @@ button.unrec {
 .range .laps .tag {
   margin-left: 0.3rem;
 }
+
+.modal .note {
+  flex: 1;
+  min-width: 0;
+}
+.modal .panel .k {
+  min-width: 3.4rem;
+}

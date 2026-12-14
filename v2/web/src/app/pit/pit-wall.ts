@@ -104,6 +104,7 @@ export class PitWall {
   protected logGallons: number | null = null;
   protected logFull = false;
   protected logDriver = '';
+  protected logNote = '';
 
   protected readonly hours = Array.from(
     { length: Math.floor(this.store.race.durationMinutes / 60) + 1 },
@@ -161,8 +162,14 @@ export class PitWall {
 
       const fuelBar = (w: FuelWindow, end: Instant, tip: string): Bar => {
         const stop = input.stops.find((st) => st.id === w.stopId);
+        const note = stop?.note ? ` Note: ${stop.note}.` : '';
         return {
-          ...this.bar(w.start, end, this.fillLabel(w), stop ? `${tip} Click to edit.` : tip),
+          ...this.bar(
+            w.start,
+            end,
+            this.fillLabel(w) + (note ? ' ✎' : ''),
+            stop ? `${tip}${note} Click to edit.` : tip,
+          ),
           stop,
         };
       };
@@ -181,8 +188,8 @@ export class PitWall {
           ...this.bar(
             stop.pitIn,
             stop.pitIn,
-            'No fuel',
-            `Stop at ${this.elapsed(stop.pitIn)} with no fuel. Click to edit.`,
+            stop.note ? 'No fuel ✎' : 'No fuel',
+            `Stop at ${this.elapsed(stop.pitIn)} with no fuel.${stop.note ? ` Note: ${stop.note}.` : ''} Click to edit.`,
           ),
           stop,
         }));
@@ -392,6 +399,7 @@ export class PitWall {
     } else {
       this.fullTank(carId);
     }
+    this.logNote = stop?.note ?? '';
     // '' is "same driver" for a new stop, and "nobody has said who" for an existing one.
     const started = this.stintFrom(carId, stop);
     this.logDriver = !stop ? '' : !started ? 'same' : (started.driverId ?? '');
@@ -531,13 +539,14 @@ export class PitWall {
     if (gallons === null || !(gallons >= 0)) return;
     const fuel = { gallons, filledToFull: gallons > 0 && this.logFull };
     const stop = this.panel()?.stop;
+    const note = this.logNote.trim() || undefined;
     if (stop) {
-      this.store.recordFuel(stop.id, fuel);
+      this.store.recordFuel(stop.id, fuel, note);
       // '' leaves an unknown driver unknown, 'same' undoes a driver change.
       if (this.logDriver === 'same') this.store.setDriverAtStop(stop, null);
       else if (this.logDriver) this.store.setDriverAtStop(stop, this.logDriver);
     } else {
-      this.store.logStop(carId, fuel, this.logDriver || null);
+      this.store.logStop(carId, fuel, this.logDriver || null, note);
     }
     this.panel.set(null);
   }

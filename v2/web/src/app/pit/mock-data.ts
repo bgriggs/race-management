@@ -245,12 +245,21 @@ interface ScriptedStop {
   source: PitStop['source'];
   /** False for a stop the geofence saw but the crew never entered fuel for. */
   recorded?: boolean;
+  note?: string;
 }
 
 const SCRIPT: ScriptedStop[] = [
   // #42: a full tank and a new driver at every stop, then two jugs to get home.
   { id: 'p1', carId: 'car-42', pitIn: at(98), pitOut: at(100), fill: 'full', source: 'geofence' },
-  { id: 'p2', carId: 'car-42', pitIn: at(205), pitOut: at(207), fill: 'full', source: 'geofence' },
+  {
+    id: 'p2',
+    carId: 'car-42',
+    pitIn: at(205),
+    pitOut: at(207),
+    fill: 'full',
+    source: 'geofence',
+    note: 'Left front tire',
+  },
   { id: 'p3', carId: 'car-42', pitIn: at(305), pitOut: at(307), fill: 'full', source: 'geofence' },
   { id: 'p4', carId: 'car-42', pitIn: at(405), pitOut: at(406), fill: 12, source: 'geofence' },
   // #7: a stop-and-go for fuel in the middle of Dana's stint, a driver change with no
@@ -305,6 +314,7 @@ function buildStops(): PitStop[] {
       fuel: s.recorded === false ? null : added,
       reportedUsedGal: lostAt !== null && s.pitIn > lostAt ? {} : sensorReadings(car, fuel.used),
       source: s.source,
+      note: s.note,
     });
   }
   return stops;

@@ -152,6 +152,8 @@ export interface PitStop {
    */
   reportedUsedGal: { flowMeter?: number; ecu?: number };
   source: EventSource;
+  /** Anything else the crew wants on record for the stop, such as a tire or oil. */
+  note?: string;
 }
 
 // ---------------------------------------------------------------------------------------
