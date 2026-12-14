@@ -51,3 +51,4 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - A stop that was recorded wrong is fixed by clicking it on the timeline, which reopens its form with gallons, full or splash, and driver editable. A stop the crew logged by hand can also be deleted. Stops from race data cannot be deleted.
 - Data entry happens in modal dialogs over the board, not inline in the car's row. That covers logging, recording and editing a stop, and Adjust.
 - A fuel jug is always 6 gallons, for every car. It is a fixed value, not a setting.
+- The team runs one or two cars in a race. The board keeps full-height rows, one per car, with no compact or summary layout.
