@@ -351,6 +351,7 @@ export function computeStrategy(
     windows,
     pitBy,
     pitByReason,
+    stretchTo: pitBy === null ? null : active.emptyAt.expected,
     warning,
     gallonsToFull,
     projectedStops,

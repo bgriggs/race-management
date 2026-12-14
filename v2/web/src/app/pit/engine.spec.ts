@@ -48,6 +48,9 @@ describe('computeStrategy', () => {
     expect(s.active.source).toBe('time');
     expect(s.active.minutes.expected).toBeCloseTo(60);
     expect(s.active.laps?.expected).toBe(30);
+    // Pit by the low estimate (54 min left, no reserve in this test car); stretch to the expected.
+    expect(s.pitBy).toBe(94 * MIN);
+    expect(s.stretchTo).toBe(100 * MIN);
     // 440 min left: stop at the low estimate (54 min), then every 100 min.
     expect(s.projectedStops.map((p) => p.at / MIN)).toEqual([94, 194, 294, 394]);
   });

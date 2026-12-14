@@ -348,6 +348,19 @@
             }
           </dd>
         </div>
+        @if (s.stretchTo !== null) {
+          <div>
+            <dt>Stretch to</dt>
+            <dd>
+              @if (s.stretchTo >= store.raceEnd) {
+                The finish, with no reserve
+              } @else {
+                <b>{{ elapsed(s.stretchTo) }}</b> in {{ mins(minutesUntil(s.stretchTo)) }}, no
+                reserve
+              }
+            </dd>
+          </div>
+        }
         <div>
           <dt>Stops left</dt>
           <dd>

@@ -241,6 +241,12 @@ export interface CarStrategy {
   /** When to pit next. Null if the car can finish on what it has. */
   pitBy: Instant | null;
   pitByReason: 'planned' | 'fuel';
+  /**
+   * The latest the car could stay out: when the fuel is expected to run dry, with no
+   * reserve. `pitBy` from fuel is the low estimate minus the reserve, so the gap between
+   * the two is the risk the crew takes by stretching. Null when no stop is needed.
+   */
+  stretchTo: Instant | null;
   /** Set when the crew's planned pit time is later than the fuel is likely to last. */
   warning: string | null;
   /** Gallons a fill to full would take right now. The default amount when logging a stop. */
