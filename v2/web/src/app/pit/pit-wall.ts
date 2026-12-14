@@ -263,14 +263,25 @@ export class PitWall {
   private correctionRow(c: Correction): Row['corrections'][number] {
     const range = c.target === 'baselineRangeMinutes';
     const fmt = (x: number) => (range ? `${Math.round(x)} min` : `×${x.toFixed(2)}`);
+    const driver = this.store.drivers.find((d) => d.id === c.driverId)?.name ?? 'Driver';
     const label =
-      c.target === 'baselineRangeMinutes' ? 'Full tank range' : `${SOURCE_LABEL[c.target]} factor`;
+      c.target === 'baselineRangeMinutes'
+        ? 'Full tank range'
+        : c.target === 'driverFuelFactor'
+          ? `${driver} fuel use`
+          : `${SOURCE_LABEL[c.target]} factor`;
+    const said =
+      c.target === 'baselineRangeMinutes'
+        ? 'The time model'
+        : c.target === 'driverFuelFactor'
+          ? 'The car average'
+          : 'The sensor';
     const fills = c.fills === 1 ? 'the fill' : `${c.fills} fills`;
     return {
       label,
       from: fmt(c.configured),
       to: fmt(c.inUse),
-      tip: `${this.gal(c.measuredGal)} gal went in over ${fills} to full, last at ${this.elapsed(c.lastFillAt)}. The ${range ? 'time model' : 'sensor'} said ${this.gal(c.estimatedGal)} gal for the same running.`,
+      tip: `${this.gal(c.measuredGal)} gal went in over ${fills} to full, last at ${this.elapsed(c.lastFillAt)}. ${said} said ${this.gal(c.estimatedGal)} gal for the same running.`,
     };
   }
 

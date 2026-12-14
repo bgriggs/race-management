@@ -131,6 +131,48 @@ describe('computeStrategy', () => {
     expect(set.active.remainingGal).toBeCloseTo(9);
   });
 
+  it('learns a driver factor from the tanks a driver ran alone', () => {
+    const stint = (id: string, from: number, to: number | null) => ({
+      id: `s-${id}-${from}`,
+      carId: 'c',
+      driverId: id,
+      start: from * MIN,
+      end: to === null ? null : to * MIN,
+      source: 'manual' as const,
+    });
+    const fill = (atMin: number, gallons: number) => ({
+      id: `p${atMin}`,
+      carId: 'c',
+      pitIn: atMin * MIN,
+      pitOut: atMin * MIN,
+      fuel: { gallons, filledToFull: true },
+      reportedUsedGal: {},
+      source: 'manual' as const,
+    });
+    // A burns 0.11 gal/min and B burns 0.09, so the car averages 0.10.
+    const s = computeStrategy(
+      input({
+        drivers: [
+          { id: 'a', name: 'A', fuelFactor: 1 },
+          { id: 'b', name: 'B', fuelFactor: 1 },
+        ],
+        stints: [stint('a', 0, 80), stint('b', 80, 160), stint('a', 160, null)],
+        stops: [fill(80, 8.8), fill(160, 7.2)],
+      }),
+      race,
+      [],
+      170 * MIN,
+      6,
+    );
+    const factor = (id: string) =>
+      s.corrections.find((c) => c.target === 'driverFuelFactor' && c.driverId === id)?.inUse;
+    expect(factor('a')).toBeCloseTo(1.1);
+    expect(factor('b')).toBeCloseTo(0.9);
+    expect(s.corrections.find((c) => c.target === 'baselineRangeMinutes')?.inUse).toBeCloseTo(100);
+    // A is back in for 10 minutes at 0.11 gal/min.
+    expect(s.active.remainingGal).toBeCloseTo(8.9);
+  });
+
   it('lets the crew override range and pit time', () => {
     const now = 40 * MIN;
     const plan = { plannedPitAt: 70 * MIN, rangeOverride: { minutes: 80, setAt: now } };

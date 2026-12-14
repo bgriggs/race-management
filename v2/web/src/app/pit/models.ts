@@ -42,8 +42,9 @@ export interface Driver {
   id: string;
   name: string;
   /**
-   * Fuel burn relative to the car's baseline. 1 is baseline, 0.94 means this driver uses
-   * 6% less fuel (slower drivers usually get better economy).
+   * Fuel use against the car's average: 0.95 means this driver burns 5% less. A starting
+   * value, 1.0 unless known from earlier races. Once the driver has run a whole tank alone,
+   * the factor in use is learned from the fill that followed (see `Correction`).
    */
   fuelFactor: number;
 }
@@ -212,7 +213,7 @@ export interface RangeEstimate {
 }
 
 /** The time between two fuel stops (or the race start and the first one). */
-export type CorrectionTarget = 'baselineRangeMinutes' | 'flowMeter' | 'ecu';
+export type CorrectionTarget = 'baselineRangeMinutes' | 'flowMeter' | 'ecu' | 'driverFuelFactor';
 
 /**
  * An automatic correction learned from fills to full. Between two full tanks the gallons
@@ -221,6 +222,8 @@ export type CorrectionTarget = 'baselineRangeMinutes' | 'flowMeter' | 'ecu';
  */
 export interface Correction {
   target: CorrectionTarget;
+  /** The driver, when the target is `driverFuelFactor`. */
+  driverId?: string;
   /** The value the crew configured. */
   configured: number;
   /** The corrected value the estimates now use. */

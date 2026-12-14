@@ -23,7 +23,7 @@ const START = new Date(2027, 0, 23, 9, 0, 0).getTime();
 const at = (minute: number): Instant => START + minute * MIN;
 
 export const JUG_SIZE_GAL = 6;
-export const MOCK_NOW_MINUTE = 190;
+export const MOCK_NOW_MINUTE = 250;
 
 export const MOCK_RACE: Race = {
   id: 'race-1',
@@ -38,14 +38,16 @@ export const MOCK_FLAGS: FlagPeriod[] = [
   { flag: 'code60', start: at(163), end: at(170), source: 'timing' },
 ];
 
+// Every driver starts at 1.0. What they really burn is hidden in TRUE_DRIVER_FACTOR below,
+// for the strategy calculation to learn from the fills.
 export const MOCK_DRIVERS: Driver[] = [
-  { id: 'd-brian', name: 'Brian', fuelFactor: 1.0 },
-  { id: 'd-alex', name: 'Alex', fuelFactor: 0.94 },
-  { id: 'd-sam', name: 'Sam', fuelFactor: 1.05 },
-  { id: 'd-dana', name: 'Dana', fuelFactor: 1.0 },
-  { id: 'd-lee', name: 'Lee', fuelFactor: 1.04 },
-  { id: 'd-pat', name: 'Pat', fuelFactor: 1.0 },
-  { id: 'd-kim', name: 'Kim', fuelFactor: 0.95 },
+  { id: 'd-brian', name: 'Brian', fuelFactor: 1 },
+  { id: 'd-alex', name: 'Alex', fuelFactor: 1 },
+  { id: 'd-sam', name: 'Sam', fuelFactor: 1 },
+  { id: 'd-dana', name: 'Dana', fuelFactor: 1 },
+  { id: 'd-lee', name: 'Lee', fuelFactor: 1 },
+  { id: 'd-pat', name: 'Pat', fuelFactor: 1 },
+  { id: 'd-kim', name: 'Kim', fuelFactor: 1 },
 ];
 
 const CAUTION = { yellow: 1.5, code35: 1.5, code60: 1.5 };
@@ -106,14 +108,31 @@ export const MOCK_CARS: Car[] = [
   },
 ];
 
-export const MOCK_STINTS: Stint[] = [
-  { id: 's1', carId: 'car-42', driverId: 'd-brian', start: at(0), end: at(98), source: 'timing' },
-  { id: 's2', carId: 'car-42', driverId: 'd-alex', start: at(98), end: null, source: 'timing' },
-  { id: 's3', carId: 'car-7', driverId: 'd-dana', start: at(0), end: at(158), source: 'timing' },
-  { id: 's4', carId: 'car-7', driverId: 'd-lee', start: at(158), end: null, source: 'manual' },
-  { id: 's5', carId: 'car-119', driverId: 'd-pat', start: at(0), end: at(84), source: 'manual' },
-  { id: 's6', carId: 'car-119', driverId: 'd-kim', start: at(84), end: null, source: 'assumed' },
+/** [car, driver, from minute, to minute] for the whole race. */
+const STINT_SCRIPT: [string, string, number, number | null][] = [
+  ['car-42', 'd-brian', 0, 98],
+  ['car-42', 'd-alex', 98, 205],
+  ['car-42', 'd-sam', 205, 305],
+  ['car-42', 'd-brian', 305, null],
+  ['car-7', 'd-dana', 0, 158],
+  ['car-7', 'd-lee', 158, 228],
+  ['car-7', 'd-dana', 228, 340],
+  ['car-7', 'd-lee', 340, null],
+  ['car-119', 'd-pat', 0, 84],
+  ['car-119', 'd-kim', 84, 215],
+  ['car-119', 'd-pat', 215, 300],
+  ['car-119', 'd-kim', 300, 390],
+  ['car-119', 'd-pat', 390, null],
 ];
+
+export const MOCK_STINTS: Stint[] = STINT_SCRIPT.map(([carId, driverId, from, to], i) => ({
+  id: `s${i + 1}`,
+  carId,
+  driverId,
+  start: at(from),
+  end: to === null ? null : at(to),
+  source: carId === 'car-42' ? 'timing' : 'manual',
+}));
 
 export const MOCK_LAP_SECONDS: Record<string, number | null> = {
   'car-42': 128,
@@ -136,13 +155,26 @@ const TRUTH: Record<string, Truth> = {
   'car-119': { burnFactor: 0.95, commsLostAt: null, sensorBias: {} },
 };
 
+/** What each driver really burns against the car's own rate. Unlisted drivers are 1.0. */
+const TRUE_DRIVER_FACTOR: Record<string, number> = {
+  'd-alex': 0.94,
+  'd-sam': 1.05,
+  'd-lee': 1.04,
+  'd-kim': 0.95,
+};
+const TRUE_DRIVERS: Driver[] = MOCK_DRIVERS.map((d) => ({
+  ...d,
+  fuelFactor: TRUE_DRIVER_FACTOR[d.id] ?? 1,
+}));
+
 type History = Pick<CarInput, 'car' | 'drivers' | 'stints' | 'stops'>;
 
 /** The fuel really on board at `t`, and what was really used since the last fuel stop. */
 function trueFuel(h: History, flags: FlagPeriod[], t: Instant): { used: number; level: number } {
   const cfg = h.car.fuel;
   const rate = (cfg.tankCapacityGal / cfg.baselineRangeMinutes) * TRUTH[h.car.id].burnFactor;
-  const burned = (from: Instant, to: Instant) => rate * greenMinutes(from, to, flags, cfg, h);
+  const who = { stints: h.stints, drivers: TRUE_DRIVERS };
+  const burned = (from: Instant, to: Instant) => rate * greenMinutes(from, to, flags, cfg, who);
   let level = cfg.tankCapacityGal;
   let from = MOCK_RACE.startsAt;
   const fuelStops = h.stops
@@ -198,14 +230,24 @@ interface ScriptedStop {
 }
 
 const SCRIPT: ScriptedStop[] = [
-  // #42: one full stop with a driver change.
+  // #42: a full tank and a new driver at every stop, then two jugs to get home.
   { id: 'p1', carId: 'car-42', pitIn: at(98), pitOut: at(100), fill: 'full', source: 'geofence' },
-  // #7: a stop-and-go for fuel in the middle of Dana's stint, then a driver change with no fuel.
-  { id: 'p2', carId: 'car-7', pitIn: at(112), pitOut: at(113.5), fill: 'full', source: 'geofence' },
-  { id: 'p3', carId: 'car-7', pitIn: at(158), pitOut: at(160), fill: 0, source: 'geofence' },
-  // #119: full stop with a driver change, then a splash taken under the code 60.
-  { id: 'p4', carId: 'car-119', pitIn: at(84), pitOut: at(86), fill: 'full', source: 'manual' },
-  { id: 'p5', carId: 'car-119', pitIn: at(166), pitOut: at(167), fill: 6, source: 'manual' },
+  { id: 'p2', carId: 'car-42', pitIn: at(205), pitOut: at(207), fill: 'full', source: 'geofence' },
+  { id: 'p3', carId: 'car-42', pitIn: at(305), pitOut: at(307), fill: 'full', source: 'geofence' },
+  { id: 'p4', carId: 'car-42', pitIn: at(405), pitOut: at(406), fill: 12, source: 'geofence' },
+  // #7: a stop-and-go for fuel in the middle of Dana's stint, a driver change with no
+  // fuel, so that tank is shared between two drivers, and a jug at the end.
+  { id: 'p5', carId: 'car-7', pitIn: at(112), pitOut: at(113.5), fill: 'full', source: 'geofence' },
+  { id: 'p6', carId: 'car-7', pitIn: at(158), pitOut: at(160), fill: 0, source: 'geofence' },
+  { id: 'p7', carId: 'car-7', pitIn: at(228), pitOut: at(230), fill: 'full', source: 'geofence' },
+  { id: 'p8', carId: 'car-7', pitIn: at(340), pitOut: at(342), fill: 'full', source: 'geofence' },
+  { id: 'p9', carId: 'car-7', pitIn: at(445), pitOut: at(446), fill: 6, source: 'geofence' },
+  // #119: a splash under the code 60 in the middle of Kim's stint.
+  { id: 'p10', carId: 'car-119', pitIn: at(84), pitOut: at(86), fill: 'full', source: 'manual' },
+  { id: 'p11', carId: 'car-119', pitIn: at(166), pitOut: at(167), fill: 6, source: 'manual' },
+  { id: 'p12', carId: 'car-119', pitIn: at(215), pitOut: at(217), fill: 'full', source: 'manual' },
+  { id: 'p13', carId: 'car-119', pitIn: at(300), pitOut: at(302), fill: 'full', source: 'manual' },
+  { id: 'p14', carId: 'car-119', pitIn: at(390), pitOut: at(392), fill: 'full', source: 'manual' },
 ];
 
 /**

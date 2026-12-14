@@ -251,8 +251,9 @@ function cautionAdvice(
 const MIN_MINUTES_FOR_CORRECTION = 5;
 
 /**
- * Works out what the fills to full so far say the baseline range and the sensor factors
- * should have been. Between two full tanks, the gallons added are exactly what was used.
+ * Works out what the fills to full so far say the full-tank range, the sensor factors and
+ * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
+ * exactly what was used.
  */
 export function calibrate(
   input: CarInput,
@@ -262,6 +263,7 @@ export function calibrate(
 ): Correction[] {
   const cfg = input.car.fuel;
   const sensors = ['flowMeter', 'ecu'] as const;
+  type Raw = Record<(typeof sensors)[number], number | null>;
   const stops = input.stops
     .filter((s) => s.fuel.gallons > 0 && s.pitIn <= now)
     .sort((a, b) => a.pitIn - b.pitIn);
@@ -270,15 +272,19 @@ export function calibrate(
   const spans: {
     closedAt: Instant;
     measured: number;
+    /** Green-equivalent minutes of running, not weighted by driver. */
     green: number;
-    raw: Record<(typeof sensors)[number], number | null>;
+    raw: Raw;
+    /** Everyone who drove in the span. Null stands for a driver we could not name. */
+    drivers: Set<string | null>;
   }[] = [];
   let from = race.startsAt;
   let measured = 0;
   let green = 0;
-  let raw: Record<(typeof sensors)[number], number | null> = { flowMeter: 0, ecu: 0 };
+  let raw: Raw = { flowMeter: 0, ecu: 0 };
+  let drivers = new Set<string | null>();
   for (const stop of stops) {
-    green += greenMinutes(from, stop.pitIn, flags, cfg, input);
+    green += greenMinutes(from, stop.pitIn, flags, cfg);
     measured += stop.fuel.gallons;
     for (const k of sensors) {
       const reading = stop.reportedUsedGal[k];
@@ -286,20 +292,26 @@ export function calibrate(
       const sum = raw[k];
       raw[k] = sum === null || reading === undefined ? null : sum + reading;
     }
+    for (const st of input.stints) {
+      if (st.start < stop.pitIn && (st.end ?? Infinity) > from) drivers.add(st.driverId);
+    }
     from = stop.pitOut ?? stop.pitIn;
     if (stop.fuel.filledToFull) {
       if (green >= MIN_MINUTES_FOR_CORRECTION) {
-        spans.push({ closedAt: stop.pitIn, measured, green, raw });
+        spans.push({ closedAt: stop.pitIn, measured, green, raw, drivers });
       }
       measured = 0;
       green = 0;
       raw = { flowMeter: 0, ecu: 0 };
+      drivers = new Set();
     }
   }
 
   const corrections: Correction[] = [];
   const sum = <T>(items: T[], f: (x: T) => number) => items.reduce((a, x) => a + f(x), 0);
+  const last = <T>(items: T[]) => items[items.length - 1];
 
+  // The car's average burn, over everyone who has driven it.
   const forBaseline = spans.filter((s) => s.closedAt > (cfg.baselineSetAt ?? -Infinity));
   if (forBaseline.length > 0) {
     const gallons = sum(forBaseline, (s) => s.measured);
@@ -311,8 +323,28 @@ export function calibrate(
       measuredGal: gallons,
       estimatedGal: (minutes * cfg.tankCapacityGal) / cfg.baselineRangeMinutes,
       fills: forBaseline.length,
-      lastFillAt: forBaseline[forBaseline.length - 1].closedAt,
+      lastFillAt: last(forBaseline).closedAt,
     });
+
+    // A driver's factor is their own burn against that average, from the tanks they ran
+    // alone. A tank shared between drivers cannot be split, so it teaches nothing here.
+    const averageRate = gallons / minutes;
+    for (const driver of input.drivers) {
+      const alone = forBaseline.filter((s) => s.drivers.size === 1 && s.drivers.has(driver.id));
+      if (alone.length === 0) continue;
+      const used = sum(alone, (s) => s.measured);
+      const ran = sum(alone, (s) => s.green);
+      corrections.push({
+        target: 'driverFuelFactor',
+        driverId: driver.id,
+        configured: driver.fuelFactor,
+        inUse: used / ran / averageRate,
+        measuredGal: used,
+        estimatedGal: ran * averageRate,
+        fills: alone.length,
+        lastFillAt: last(alone).closedAt,
+      });
+    }
   }
 
   for (const k of sensors) {
@@ -331,7 +363,7 @@ export function calibrate(
       measuredGal: gallons,
       estimatedGal: reported * config.adjustmentFactor,
       fills: usable.length,
-      lastFillAt: usable[usable.length - 1].closedAt,
+      lastFillAt: last(usable).closedAt,
     });
   }
   return corrections;
@@ -362,7 +394,13 @@ export function computeStrategy(
   // Everything below runs on the corrected values, not the configured ones.
   const corrections = calibrate(configured, race, flags, now);
   const cfg = applyCorrections(configured.car.fuel, corrections);
-  const input: CarInput = { ...configured, car: { ...configured.car, fuel: cfg } };
+  const learned = (driverId: string) =>
+    corrections.find((c) => c.target === 'driverFuelFactor' && c.driverId === driverId)?.inUse;
+  const input: CarInput = {
+    ...configured,
+    car: { ...configured.car, fuel: cfg },
+    drivers: configured.drivers.map((d) => ({ ...d, fuelFactor: learned(d.id) ?? d.fuelFactor })),
+  };
   const raceEnd = race.startsAt + race.durationMinutes * MIN;
   const baseRate = cfg.tankCapacityGal / cfg.baselineRangeMinutes;
   const fullRange = cfg.baselineRangeMinutes - cfg.reserveMinutes;
