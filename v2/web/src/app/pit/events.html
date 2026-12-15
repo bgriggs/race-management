@@ -56,7 +56,7 @@
             <th scope="row">
               {{ s.name }}
               @if (s.id === store.session().id) {
-                <span class="tag">on the pit wall</span>
+                <span class="tag">on the dashboard</span>
               }
             </th>
             <td>{{ kindLabel[s.kind] }}</td>
@@ -68,7 +68,7 @@
             </td>
             <td>{{ lengthLabel(s.durationMinutes) }}</td>
             <td class="acts">
-              <button type="button" (click)="openOnPitWall(s)">Open on pit wall</button>
+              <button type="button" (click)="openOnPitWall(s)">Open on dashboard</button>
               <button type="button" (click)="editSession(e, s)">Edit</button>
             </td>
           </tr>
@@ -191,7 +191,7 @@
         </select>
         @if (d.kind !== 'race') {
           <small
-            >After this session, use Pre-race calibration on the pit wall to set each car's fuel
+            >After this session, use Pre-race calibration on the dashboard to set each car's fuel
             channel factors for the race.</small
           >
         }

@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'pit' },
-  { path: 'pit', loadComponent: () => import('./pit/pit-wall').then((m) => m.PitWall) },
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  { path: 'dashboard', loadComponent: () => import('./pit/pit-wall').then((m) => m.PitWall) },
   {
     path: 'events',
     loadComponent: () => import('./pit/events').then((m) => m.Events),
@@ -11,5 +11,7 @@ export const routes: Routes = [
     path: 'garage',
     loadComponent: () => import('./pit/garage').then((m) => m.Garage),
   },
-  { path: '**', redirectTo: 'pit' },
+  // The page's old address.
+  { path: 'pit', redirectTo: 'dashboard' },
+  { path: '**', redirectTo: 'dashboard' },
 ];

@@ -114,7 +114,7 @@ export class Events {
 
   protected openOnPitWall(s: Session): void {
     this.store.selectSession(s.id);
-    void this.router.navigate(['/pit']);
+    void this.router.navigate(['/dashboard']);
   }
 
   // ---- event dialog ----
