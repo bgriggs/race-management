@@ -82,6 +82,7 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
   in the browser until there is a backend. There is one column set for the whole team,
   not one per user as the old site had.
 - The main page is called Dashboard and lives at `/dashboard`. It was called Pit wall, at `/pit`, which still redirects. The code keeps the `pit` folder and `PitWall` component names.
+- The dashboard embeds Red Mist live timing between the telemetry table and the timeline, as the old site did: an iframe of `https://redmist.racing/timing/{eventId}` with `embed=1&hideHeader=1&groupClass=1&fontSize=1`, plus the access code for a private event. It shows when the active event has a Red Mist event ID. An event linked by organization only shows a prompt to set the ID, until the backend is connected to Red Mist and can find the live event. The frame collapses, and its bottom edge can be dragged to resize it.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions
