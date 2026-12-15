@@ -79,7 +79,8 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
   that does not send a channel shows a dash. A car that stopped sending keeps its last
   values, dimmed, with "signal lost". The table can be collapsed. It runs on mock channels
   for now (`web/src/app/channels/`), with the old system's channel names. Columns are kept
-  in the browser until there is a backend. The old site kept them per user and team.
+  in the browser until there is a backend. There is one column set for the whole team,
+  not one per user as the old site had.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions
