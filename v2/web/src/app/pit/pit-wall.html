@@ -84,7 +84,7 @@
   <li><i class="sw fuel-spread"></i>Low to high estimate</li>
   <li><i class="sw planned"></i>Projected stop and what it covers</li>
   <li><i class="sw caution"></i>Caution stop is free</li>
-  <li><i class="sw pit-by"></i>Pit by</li>
+  <li><i class="sw pit-by"></i>When to pit</li>
 </ul>
 
 <div class="board">
@@ -390,7 +390,7 @@
         @if (row.pitBy; as p) {
           <div class="pit-by" [class.planned]="s.pitByReason === 'planned'" [style.left.%]="p.left">
             <span
-              >{{ s.pitByReason === 'planned' ? 'Planned' : 'Pit by' }}
+              >{{ s.pitByReason === 'planned' ? 'Planned pit' : 'Pit' }}
               {{ countdown(s.pitBy!) }}</span
             >
           </div>
@@ -401,7 +401,7 @@
       @if (!folded) {
         <dl class="facts">
           <div>
-            <dt>Pit by</dt>
+            <dt>Pit</dt>
             <dd>
               @if (s.pitBy !== null) {
                 <b>{{ countdown(s.pitBy) }}</b> · {{ clock(s.pitBy) }}
