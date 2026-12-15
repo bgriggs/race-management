@@ -71,6 +71,15 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - There is no maximum stint length or drive time limit. The board shows the stint time and the crew watches it.
 - Each car on the pit wall can be collapsed with the arrow beside its number. A collapsed car shows the head line, when to pit, a Log stop button, a short form of the unrecorded fuel alert, and the three timeline lanes. The range sources, corrections, the other buttons and the figures under the timeline are hidden. The choice is kept in the browser (`localStorage`), per car.
 - The top header of the app shows the active event by name on every page. Clicking it opens a dialog that lists the team's events with their dates, sessions and cars, and picking one makes it active (`PitStore.selectEvent`). The event opens on the session running now, else the next one to start, else its last one. The dialog links to the Events page for adding and editing.
+- The pit page has a telemetry table above the timeline, modeled on the old site's car
+  status table: one line per car of the active event, one column per channel the user
+  chose. Columns are picked in a dialog from the channels the event's cars send (search,
+  grouped by category, with the cars that send each one), and can be renamed, reordered
+  (drag the heading, or Move left and Move right in the column's dialog) and removed. A car
+  that does not send a channel shows a dash. A car that stopped sending keeps its last
+  values, dimmed, with "signal lost". The table can be collapsed. It runs on mock channels
+  for now (`web/src/app/channels/`), with the old system's channel names. Columns are kept
+  in the browser until there is a backend. The old site kept them per user and team.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions

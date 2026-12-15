@@ -18,6 +18,7 @@ import {
   FlagPeriod,
 } from './models';
 import { calibrationFactors, driveTimes, flagPeriodsProblem } from './engine';
+import { ChannelTable } from '../channels/channel-table';
 import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
@@ -129,7 +130,7 @@ interface FlagDraft {
 
 @Component({
   selector: 'app-pit-wall',
-  imports: [FormsModule, RouterLink, ModalDirective, TipDirective],
+  imports: [FormsModule, RouterLink, ModalDirective, TipDirective, ChannelTable],
   templateUrl: './pit-wall.html',
   styleUrls: ['./shared.css', './pit-wall.css'],
 })

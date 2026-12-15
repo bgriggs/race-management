@@ -1,0 +1,183 @@
+<section class="telemetry" aria-labelledby="telemetry-title">
+  <header>
+    <button
+      type="button"
+      class="fold"
+      [attr.aria-expanded]="!folded()"
+      [attr.aria-label]="folded() ? 'Expand telemetry' : 'Collapse telemetry'"
+      (click)="toggleFolded()"
+    >
+      {{ folded() ? '▸' : '▾' }}
+    </button>
+    <h2 id="telemetry-title">Telemetry</h2>
+    <span class="sub">mock data</span>
+    <button type="button" class="pick" (click)="openPicker()">Channels ✎</button>
+  </header>
+
+  @if (!folded()) {
+    @if (store.columns().length === 0) {
+      <p class="empty">
+        No channels chosen.
+        <button type="button" (click)="openPicker()">Choose channels</button>
+      </p>
+    } @else {
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="car">Car</th>
+              @for (col of store.columns(); track col.channelId) {
+                @let drop = dropAt();
+                <th
+                  scope="col"
+                  draggable="true"
+                  [class.dragging]="dragging() === col.channelId"
+                  [class.drop-before]="drop?.channelId === col.channelId && drop?.side === 'before'"
+                  [class.drop-after]="drop?.channelId === col.channelId && drop?.side === 'after'"
+                  (dragstart)="onDragStart(col, $event)"
+                  (dragover)="onDragOver(col, $event)"
+                  (drop)="onDrop($event)"
+                  (dragend)="onDragEnd()"
+                >
+                  <button
+                    type="button"
+                    title="Click to rename, move or remove. Drag to reorder."
+                    (click)="openColumn(col)"
+                  >
+                    {{ store.label(col) }}
+                    @if (unit(col); as u) {
+                      <small>{{ u }}</small>
+                    }
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (car of store.cars(); track car.carId) {
+              <tr [class.lost]="car.link === 'lost'">
+                <th scope="row" class="car">
+                  <span class="dot" [attr.data-link]="car.link" [title]="linkTitle(car)"></span>
+                  {{ car.number }}
+                  @if (car.link === 'lost') {
+                    <span class="tag">signal lost</span>
+                  } @else if (car.link === 'none') {
+                    <span class="tag">no telemetry</span>
+                  }
+                </th>
+                @for (col of store.columns(); track col.channelId) {
+                  @let v = car.values[col.channelId];
+                  <td [class.none]="!v">{{ store.format(col.channelId, v) }}</td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td class="none" [attr.colspan]="store.columns().length + 1">
+                  No cars are entered in this event.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
+
+@if (pickerOpen()) {
+  <dialog
+    appModal
+    class="modal picker"
+    aria-labelledby="picker-title"
+    (closed)="pickerOpen.set(false)"
+  >
+    <header>
+      <h2 id="picker-title">Telemetry channels</h2>
+      <button type="button" class="x" aria-label="Close" (click)="pickerOpen.set(false)">✕</button>
+    </header>
+    <div class="body">
+      <input
+        type="search"
+        placeholder="Search channels"
+        aria-label="Search channels"
+        autofocus
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+      <p class="hint">
+        Tick a channel to show it as a column. The numbers on the right are the cars that send it.
+      </p>
+      <div class="list">
+        @for (g of groups(); track g.category) {
+          <fieldset>
+            <legend>{{ g.category }}</legend>
+            @for (c of g.choices; track c.channel.id) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="store.isShown(c.channel.id)"
+                  (change)="store.toggleColumn(c.channel.id)"
+                />
+                <span class="name">{{ c.channel.name }}</span>
+                @if (!c.channel.isReserved) {
+                  <span class="tag">team</span>
+                }
+                <span class="unit">{{ c.channel.unit }}</span>
+                <span class="cars">
+                  @for (n of c.carNumbers; track n) {
+                    <span class="tag">{{ n }}</span>
+                  }
+                </span>
+              </label>
+            }
+          </fieldset>
+        } @empty {
+          <p class="hint">
+            {{
+              search() ? 'No channels match the search.' : 'No car in this event sends telemetry.'
+            }}
+          </p>
+        }
+      </div>
+      <footer>
+        <span class="count">{{ store.columns().length }} shown</span>
+        <button type="button" class="primary" (click)="pickerOpen.set(false)">Done</button>
+      </footer>
+    </div>
+  </dialog>
+}
+
+@if (editing(); as col) {
+  @let at = position(col);
+  <dialog appModal class="modal" aria-labelledby="column-title" (closed)="editing.set(null)">
+    <header>
+      <span class="k">Column</span>
+      <h2 id="column-title">{{ store.definition(col.channelId)?.name ?? col.channelId }}</h2>
+      <button type="button" class="x" aria-label="Close" (click)="editing.set(null)">✕</button>
+    </header>
+    <form class="body" (ngSubmit)="saveColumn()">
+      <label class="stack">
+        <span class="k">Heading</span>
+        <input
+          type="text"
+          name="column-name"
+          maxlength="25"
+          autofocus
+          [placeholder]="store.definition(col.channelId)?.name ?? ''"
+          [(ngModel)]="editName"
+        />
+      </label>
+      <p class="hint">Leave it empty to use the channel's name.</p>
+      <div class="move">
+        <span class="k">Position</span>
+        <button type="button" [disabled]="at.first" (click)="nudge(-1)">◂ Move left</button>
+        <button type="button" [disabled]="at.last" (click)="nudge(1)">Move right ▸</button>
+      </div>
+      <footer>
+        <button type="button" class="danger" (click)="removeColumn()">Remove column</button>
+        <button type="button" (click)="editing.set(null)">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </footer>
+    </form>
+  </dialog>
+}
