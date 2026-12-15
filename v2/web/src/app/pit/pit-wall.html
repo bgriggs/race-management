@@ -58,8 +58,8 @@
         </button>
       }
     </div>
-    @if (store.lastManualFlagChange(); as at) {
-      <div class="nudge">
+    <div class="nudge">
+      @if (store.lastManualFlagChange(); as at) {
         <span>{{ flagLabel[store.flag()] }} since {{ clock(at) }}</span>
         <button type="button" aria-label="One minute earlier" (click)="store.nudgeFlag(-1)">
           −1 min
@@ -67,8 +67,9 @@
         <button type="button" aria-label="One minute later" (click)="store.nudgeFlag(1)">
           +1 min
         </button>
-      </div>
-    }
+      }
+      <button type="button" (click)="openFlags()">Edit times ✎</button>
+    </div>
   </div>
   <label class="scrub">
     <span class="k">Mock clock: drag to move through the session</span>
@@ -102,15 +103,17 @@
     }
     <div class="lane flags">
       @for (f of flagBars(); track f.left) {
-        <div
+        <button
+          type="button"
           class="bar flag"
           [attr.data-flag]="f.flag"
           [style.left.%]="f.left"
           [style.width.%]="f.width"
-          [appTip]="f.tip"
+          [appTip]="f.tip + ' Click to edit the times.'"
+          (click)="openFlags()"
         >
           <span>{{ f.short }}</span>
-        </div>
+        </button>
       }
     </div>
     <div class="now" [style.left.%]="nowLeft()"><span>now</span></div>
@@ -995,5 +998,84 @@
         <button type="button" class="primary" (click)="pitFuelOpen.set(false)">Done</button>
       </footer>
     </div>
+  </dialog>
+}
+
+@if (flagsOpen()) {
+  @let times = flagTimes();
+  <dialog appModal class="modal" aria-labelledby="flags-title" (closed)="flagsOpen.set(false)">
+    <header>
+      <span class="k">{{ store.race.name }}</span>
+      <h2 id="flags-title">Flag times</h2>
+      <button type="button" class="x" aria-label="Close" (click)="flagsOpen.set(false)">✕</button>
+    </header>
+    <form class="panel" (ngSubmit)="saveFlags()">
+      <p class="hint">
+        Times are time of day. Leave the end empty for a flag that is still out. Anything not listed
+        is green.
+      </p>
+      @if (flagDrafts.length > 0) {
+        <table class="log flag-times">
+          <thead>
+            <tr>
+              <th scope="col">Flag</th>
+              <th scope="col">From</th>
+              <th scope="col">To</th>
+              <th scope="col">Length</th>
+              <th scope="col"><span class="sr">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of flagDrafts; track d; let i = $index) {
+              <tr>
+                <td>
+                  <select [name]="'flag-kind-' + i" aria-label="Flag" [(ngModel)]="d.flag">
+                    @for (f of cautionChoices; track f) {
+                      <option [value]="f">{{ flagLabel[f] }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="time"
+                    class="at"
+                    [name]="'flag-from-' + i"
+                    aria-label="From"
+                    [step]="d.start.length > 5 ? 1 : 60"
+                    [(ngModel)]="d.start"
+                  />
+                </td>
+                <td>
+                  <input
+                    type="time"
+                    class="at"
+                    [name]="'flag-to-' + i"
+                    aria-label="To"
+                    [step]="d.end.length > 5 ? 1 : 60"
+                    [(ngModel)]="d.end"
+                  />
+                </td>
+                <td>{{ times.lengths[i] }}</td>
+                <td>
+                  <button type="button" (click)="removeFlagDraft(d)">Remove</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="hint">No flags so far: green since the start.</p>
+      }
+      <div>
+        <button type="button" (click)="addFlagDraft()">Add a flag</button>
+      </div>
+      @if (times.problem) {
+        <p class="problem">{{ times.problem }}</p>
+      }
+      <footer>
+        <button type="button" (click)="flagsOpen.set(false)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!!times.problem">Save</button>
+      </footer>
+    </form>
   </dialog>
 }

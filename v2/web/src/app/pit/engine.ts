@@ -282,6 +282,34 @@ const MIN_MINUTES_FOR_CORRECTION = 5;
  * the drivers' fuel factors should have been. Between two full tanks, the gallons added are
  * exactly what was used.
  */
+/** What is wrong with a list of flag periods the crew typed, and which one. */
+export interface FlagPeriodProblem {
+  index: number;
+  kind: 'beforeStart' | 'afterNow' | 'endBeforeStart' | 'openNotLast' | 'overlap';
+}
+
+/**
+ * Checks flag periods typed by the crew, in order of start time: each inside the session so
+ * far, ending after it starts, not running into the next one, and only the last one still
+ * out. One flag can hand over to the next at the same moment. Null when they are fine.
+ */
+export function flagPeriodsProblem(
+  periods: FlagPeriod[],
+  sessionStart: Instant,
+  now: Instant,
+): FlagPeriodProblem | null {
+  for (let index = 0; index < periods.length; index++) {
+    const p = periods[index];
+    const before = periods[index - 1];
+    if (p.start < sessionStart) return { index, kind: 'beforeStart' };
+    if (p.start > now || (p.end !== null && p.end > now)) return { index, kind: 'afterNow' };
+    if (p.end !== null && p.end <= p.start) return { index, kind: 'endBeforeStart' };
+    if (p.end === null && index < periods.length - 1) return { index, kind: 'openNotLast' };
+    if (before && before.end !== null && p.start < before.end) return { index, kind: 'overlap' };
+  }
+  return null;
+}
+
 /**
  * The gallons a stop is taken to have added when nobody recorded its fuel and a fill to full
  * was assumed: what the time model says the tank was short of full on the way in.

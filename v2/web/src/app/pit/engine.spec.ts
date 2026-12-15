@@ -8,6 +8,7 @@ import {
   greenMinutes,
   sameStop,
   pitFuelStatus,
+  flagPeriodsProblem,
 } from './engine';
 import { Car, CarInput, FlagPeriod, Race } from './models';
 
@@ -428,5 +429,34 @@ describe('pitFuelStatus', () => {
     )!;
     expect(status.onHandGal).toBe(18);
     expect(status.spareGal).toBe(-6);
+  });
+});
+
+describe('flagPeriodsProblem', () => {
+  const p = (flag: 'yellow' | 'code' | 'red', from: number, to: number | null) => ({
+    flag,
+    start: from * MIN,
+    end: to === null ? null : to * MIN,
+    source: 'manual' as const,
+  });
+  const check = (...periods: ReturnType<typeof p>[]) => flagPeriodsProblem(periods, 0, 100 * MIN);
+
+  it('accepts periods in order, one handing over to the next, the last still out', () => {
+    expect(check(p('yellow', 10, 20), p('code', 20, 30), p('red', 90, null))).toBeNull();
+    expect(check()).toBeNull();
+  });
+
+  it('says which period is wrong and how', () => {
+    expect(flagPeriodsProblem([p('yellow', 5, 20)], 10 * MIN, 100 * MIN)).toEqual({
+      index: 0,
+      kind: 'beforeStart',
+    });
+    expect(check(p('yellow', 10, 120))).toEqual({ index: 0, kind: 'afterNow' });
+    expect(check(p('yellow', 30, 20))).toEqual({ index: 0, kind: 'endBeforeStart' });
+    expect(check(p('yellow', 10, null), p('red', 50, 60))).toEqual({
+      index: 0,
+      kind: 'openNotLast',
+    });
+    expect(check(p('yellow', 10, 30), p('red', 25, 60))).toEqual({ index: 1, kind: 'overlap' });
   });
 });

@@ -1025,3 +1025,19 @@ button.unrec {
   flex: 1;
   min-width: 6rem;
 }
+
+button.bar.flag {
+  border-width: 0 2px 0 0;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.log.flag-times td {
+  vertical-align: middle;
+}
+
+.log.flag-times input[type='time'] {
+  width: 8.5rem;
+}

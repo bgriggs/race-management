@@ -212,6 +212,28 @@ describe('PitStore sessions', () => {
     expect(store.pitFuel()).toBeNull();
   });
 
+  it('replaces the flag periods of the session with typed ones', () => {
+    const store = new PitStore();
+    const MIN = 60_000;
+    const at = (m: number) => store.race.startsAt + m * MIN;
+    const typed = [
+      { flag: 'red' as const, start: at(200), end: null, source: 'manual' as const },
+      { flag: 'yellow' as const, start: at(60), end: at(75), source: 'manual' as const },
+    ];
+    expect(store.setFlagPeriods(typed)).toBe(true);
+    expect(store.flags().map((f) => [f.flag, f.start, f.end])).toEqual([
+      ['yellow', at(60), at(75)],
+      ['red', at(200), null],
+    ]);
+    expect(store.flag()).toBe('red');
+
+    // One that runs past now is refused, and nothing changes.
+    expect(
+      store.setFlagPeriods([{ flag: 'code', start: at(240), end: at(300), source: 'manual' }]),
+    ).toBe(false);
+    expect(store.flags()).toHaveLength(2);
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');

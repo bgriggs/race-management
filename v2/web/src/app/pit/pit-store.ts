@@ -7,6 +7,7 @@ import {
   sameStop,
   assumedFillGal,
   pitFuelStatus,
+  flagPeriodsProblem,
 } from './engine';
 import {
   JUG_SIZE_GAL,
@@ -186,6 +187,17 @@ export class PitStore {
         ? [...others, ...kept]
         : [...others, ...kept, { flag, start: now, end: null, source: 'manual' as const }];
     });
+  }
+
+  /**
+   * Replaces the session's flag periods with the ones the crew typed. Returns false,
+   * changing nothing, when they do not fit: see `flagPeriodsProblem`.
+   */
+  setFlagPeriods(periods: FlagPeriod[]): boolean {
+    const sorted = [...periods].sort((a, b) => a.start - b.start);
+    if (flagPeriodsProblem(sorted, this.race.startsAt, this.now()) !== null) return false;
+    this.allFlags.update((flags) => [...flags.filter((f) => !this.inSession(f.start)), ...sorted]);
+    return true;
   }
 
   /** Moves the latest manual flag change earlier or later, for when the crew was late to it. */

@@ -15,8 +15,9 @@ import {
   ProjectedStop,
   RangeSource,
   Session,
+  FlagPeriod,
 } from './models';
-import { calibrationFactors, driveTimes } from './engine';
+import { calibrationFactors, driveTimes, flagPeriodsProblem } from './engine';
 import { ModalDirective } from './modal';
 import { PitStore } from './pit-store';
 import { TipDirective, TipService } from './tip';
@@ -105,6 +106,15 @@ interface LogRow {
   edited?: boolean;
 }
 
+/** A flag period as the crew types it: times of day, with an empty end for a flag still out. */
+interface FlagDraft {
+  flag: FlagPeriod['flag'];
+  start: string;
+  end: string;
+  /** The period this row started as. Null for one the crew added. */
+  was: FlagPeriod | null;
+}
+
 @Component({
   selector: 'app-pit-wall',
   imports: [FormsModule, RouterLink, ModalDirective, TipDirective],
@@ -133,6 +143,10 @@ export class PitWall {
   protected logBoxSec: number | null = 0;
   /** The time fields as the dialog opened, so an untouched stop is never refused. */
   private logTimeWas = '';
+  // The flag times dialog:
+  protected readonly flagsOpen = signal(false);
+  protected flagDrafts: FlagDraft[] = [];
+  protected readonly cautionChoices: FlagPeriod['flag'][] = ['yellow', 'code', 'red'];
   // The pit fuel dialog:
   protected readonly pitFuelOpen = signal(false);
   protected pitFuelKind: 'count' | 'add' = 'add';
@@ -377,6 +391,73 @@ export class PitWall {
       .find((i) => i.car.id === carId)
       ?.stops.find((st) => st.id === stop.id);
     if (fresh) this.open(carId, 'log', fresh);
+  }
+
+  protected openFlags(): void {
+    this.flagDrafts = [...this.store.flags()]
+      .sort((a, b) => a.start - b.start)
+      .map((f) => ({
+        flag: f.flag,
+        start: this.timeInput(f.start),
+        end: f.end === null ? '' : this.timeInput(f.end),
+        was: f,
+      }));
+    this.flagsOpen.set(true);
+  }
+
+  protected addFlagDraft(): void {
+    this.flagDrafts = [...this.flagDrafts, { flag: 'yellow', start: '', end: '', was: null }];
+  }
+
+  protected removeFlagDraft(draft: FlagDraft): void {
+    this.flagDrafts = this.flagDrafts.filter((d) => d !== draft);
+  }
+
+  /**
+   * The flag times form as periods, with how long each lasted and why it cannot be saved.
+   * A row the crew did not touch keeps where it came from. A changed one is the crew's.
+   */
+  protected flagTimes(): { periods: FlagPeriod[]; lengths: string[]; problem: string | null } {
+    const start = this.store.race.startsAt;
+    const now = this.store.now();
+    const lengths: string[] = [];
+    const periods: FlagPeriod[] = [];
+    let problem: string | null = null;
+    for (const d of this.flagDrafts) {
+      const from = this.onDayNear(d.start, d.was?.start ?? now, [start, now]);
+      const to =
+        d.end.trim() === '' || from === null
+          ? null
+          : this.onDayNear(d.end, d.was?.end ?? from, [from, now]);
+      if (from === null || (d.end.trim() !== '' && to === null)) {
+        problem ??= 'Enter a start time for every flag.';
+        lengths.push('');
+        continue;
+      }
+      lengths.push(to === null ? 'still out' : to > from ? this.mins((to - from) / MIN) : '');
+      const same = d.was && d.was.flag === d.flag && d.was.start === from && d.was.end === to;
+      periods.push({ flag: d.flag, start: from, end: to, source: same ? d.was!.source : 'manual' });
+    }
+    if (problem) return { periods, lengths, problem };
+    periods.sort((a, b) => a.start - b.start);
+    const bad = flagPeriodsProblem(periods, start, now);
+    if (bad) {
+      const p = periods[bad.index];
+      const name = `The ${FLAG_LABEL[p.flag]} at ${this.clockExact(p.start)}`;
+      problem = {
+        beforeStart: `${name} is before the green flag at ${this.clockExact(start)}.`,
+        afterNow: `${name} runs past now, ${this.clockExact(now)}.`,
+        endBeforeStart: `${name} ends before it starts.`,
+        openNotLast: `${name} needs an end time. Only the last flag can still be out.`,
+        overlap: `${name} starts before the flag ahead of it ends.`,
+      }[bad.kind];
+    }
+    return { periods, lengths, problem };
+  }
+
+  protected saveFlags(): void {
+    const times = this.flagTimes();
+    if (!times.problem && this.store.setFlagPeriods(times.periods)) this.flagsOpen.set(false);
   }
 
   protected openPitFuel(): void {
