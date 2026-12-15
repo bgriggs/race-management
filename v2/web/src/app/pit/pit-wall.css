@@ -810,7 +810,14 @@ button.unrec {
   width: min(56rem, calc(100vw - 2rem));
 }
 
+.modal.mid {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+/* Positioned, so a visually hidden label in a wide table scrolls with the panel and does
+   not give the dialog a second scroll bar. */
 .modal .panel {
+  position: relative;
   overflow: auto;
 }
 

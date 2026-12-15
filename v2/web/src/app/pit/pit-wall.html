@@ -61,12 +61,6 @@
     <div class="nudge">
       @if (store.lastManualFlagChange(); as at) {
         <span>{{ flagLabel[store.flag()] }} since {{ clock(at) }}</span>
-        <button type="button" aria-label="One minute earlier" (click)="store.nudgeFlag(-1)">
-          −1 min
-        </button>
-        <button type="button" aria-label="One minute later" (click)="store.nudgeFlag(1)">
-          +1 min
-        </button>
       }
       <button type="button" (click)="openFlags()">Edit times ✎</button>
     </div>
@@ -1003,7 +997,7 @@
 
 @if (flagsOpen()) {
   @let times = flagTimes();
-  <dialog appModal class="modal" aria-labelledby="flags-title" (closed)="flagsOpen.set(false)">
+  <dialog appModal class="modal mid" aria-labelledby="flags-title" (closed)="flagsOpen.set(false)">
     <header>
       <span class="k">{{ store.race.name }}</span>
       <h2 id="flags-title">Flag times</h2>

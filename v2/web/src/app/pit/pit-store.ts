@@ -161,7 +161,7 @@ export class PitStore {
 
   /**
    * When the crew last changed the flag by hand, if that is the latest change. Null when
-   * the current flag came from timing, which the crew does not correct.
+   * the current flag came from timing.
    */
   readonly lastManualFlagChange = computed<Instant | null>(() => {
     const flags = this.flags();
@@ -198,26 +198,6 @@ export class PitStore {
     if (flagPeriodsProblem(sorted, this.race.startsAt, this.now()) !== null) return false;
     this.allFlags.update((flags) => [...flags.filter((f) => !this.inSession(f.start)), ...sorted]);
     return true;
-  }
-
-  /** Moves the latest manual flag change earlier or later, for when the crew was late to it. */
-  nudgeFlag(minutes: number): void {
-    const at = this.lastManualFlagChange();
-    if (at === null) return;
-    const now = this.now();
-    this.allFlags.update((flags) => {
-      // The change cannot move before the start of whatever it ended, or past now.
-      const ended = flags.find((f) => f.end === at);
-      const floor = ended ? ended.start + MIN : this.race.startsAt;
-      const to = Math.min(now, Math.max(floor, at + minutes * MIN));
-      return flags.map((f) =>
-        f.end === at
-          ? { ...f, end: to }
-          : f.start === at && f.end === null
-            ? { ...f, start: to }
-            : f,
-      );
-    });
   }
 
   // ---- garage ----
