@@ -1048,3 +1048,34 @@ button.bar.flag {
 .log.flag-times input[type='time'] {
   width: 8.5rem;
 }
+
+.fold {
+  align-self: center;
+  padding: 0.1rem 0.35rem;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.fold:hover {
+  color: var(--ink);
+}
+
+.compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.5rem;
+  white-space: nowrap;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.compact b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact button {
+  margin-left: auto;
+}

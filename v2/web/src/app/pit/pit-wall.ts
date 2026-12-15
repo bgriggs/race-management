@@ -106,6 +106,18 @@ interface LogRow {
   edited?: boolean;
 }
 
+const COLLAPSED_KEY = 'pit.collapsedCars';
+
+/** The cars the crew left collapsed, kept in the browser so a reload does not undo it. */
+function readCollapsed(): ReadonlySet<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]');
+    return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
 /** A flag period as the crew types it: times of day, with an empty end for a flag still out. */
 interface FlagDraft {
   flag: FlagPeriod['flag'];
@@ -143,6 +155,8 @@ export class PitWall {
   protected logBoxSec: number | null = 0;
   /** The time fields as the dialog opened, so an untouched stop is never refused. */
   private logTimeWas = '';
+  /** Cars shown in the short form: the head line, when to pit, and the timeline lanes. */
+  protected readonly collapsed = signal<ReadonlySet<string>>(readCollapsed());
   // The flag times dialog:
   protected readonly flagsOpen = signal(false);
   protected flagDrafts: FlagDraft[] = [];
@@ -391,6 +405,17 @@ export class PitWall {
       .find((i) => i.car.id === carId)
       ?.stops.find((st) => st.id === stop.id);
     if (fresh) this.open(carId, 'log', fresh);
+  }
+
+  protected toggleCollapsed(carId: string): void {
+    const next = new Set(this.collapsed());
+    if (!next.delete(carId)) next.add(carId);
+    this.collapsed.set(next);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    } catch {
+      // Without storage the choice lasts until the page is reloaded.
+    }
   }
 
   protected openFlags(): void {
