@@ -57,7 +57,7 @@ h1 {
 }
 
 .flag-chip[data-flag='code'] i {
-  background: var(--serious);
+  background: var(--code-flag);
 }
 
 .flag-chip[data-flag='red'] i {
@@ -468,7 +468,7 @@ select {
 }
 
 .flag[data-flag='code'] {
-  background: var(--serious);
+  background: var(--code-flag);
 }
 
 .flag[data-flag='red'] {
@@ -696,7 +696,7 @@ select {
 }
 
 .flags-set button[data-flag='code'] i {
-  background: var(--serious);
+  background: var(--code-flag);
 }
 
 .flags-set button[data-flag='red'] i {

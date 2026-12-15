@@ -8,6 +8,8 @@
   --good: #0aac23;
   --warning: #fbb315;
   --serious: #f18a59;
+  /* Code 35/60 flag. Not a status color. */
+  --code-flag: #b07cf0;
   --critical: #dc3c3d;
   display: block;
   color: var(--ink);
