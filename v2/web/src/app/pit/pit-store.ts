@@ -280,6 +280,20 @@ export class PitStore {
   }
 
   /**
+   * Makes an event the active one. It opens on the session running now, else the next one
+   * to start, else its last one.
+   */
+  selectEvent(id: string): void {
+    const event = this.events().find((e) => e.id === id);
+    if (!event || event.id === this.event().id || event.sessions.length === 0) return;
+    const wall = Date.now();
+    const end = (s: Session) => (s.greenFlagAt ?? s.startsAt) + s.durationMinutes * MIN;
+    const sessions = [...event.sessions].sort((a, b) => a.startsAt - b.startsAt);
+    const pick = sessions.find((s) => end(s) >= wall) ?? sessions[sessions.length - 1];
+    this.selectSession(pick.id);
+  }
+
+  /**
    * The earliest thing recorded in the session on the pit wall: a stop, a flag or a driver
    * change. Null when nothing has happened yet. The start cannot move past it.
    */

@@ -5,6 +5,17 @@
     <a routerLink="/events" routerLinkActive="active">Events</a>
     <a routerLink="/garage" routerLinkActive="active">Garage</a>
   </nav>
+  <button
+    type="button"
+    class="event"
+    aria-haspopup="dialog"
+    title="Change the active event"
+    (click)="eventsOpen.set(true)"
+  >
+    <span class="k">Event</span>
+    {{ pit.event().name }}
+    <span aria-hidden="true">▾</span>
+  </button>
   <span class="spacer"></span>
   @if (session.teams().length > 1) {
     <select aria-label="Team" [value]="session.team()?.id" (change)="onTeamChange($event)">
@@ -40,3 +51,40 @@
     }
   }
 </main>
+
+@if (eventsOpen()) {
+  <dialog appModal class="modal" aria-labelledby="events-title" (closed)="eventsOpen.set(false)">
+    <header>
+      <h2 id="events-title">Choose the active event</h2>
+      <button type="button" class="x" aria-label="Close" (click)="eventsOpen.set(false)">✕</button>
+    </header>
+    <div class="pick">
+      <ul>
+        @for (e of pit.events(); track e.id) {
+          @let active = e.id === pit.event().id;
+          <li>
+            <button
+              type="button"
+              [class.on]="active"
+              [attr.aria-current]="active ? 'true' : null"
+              [disabled]="e.sessions.length === 0"
+              (click)="pickEvent(e)"
+            >
+              <span class="name">
+                {{ e.name }}
+                @if (active) {
+                  <span class="tag">active</span>
+                }
+              </span>
+              <span class="meta">{{ eventDates(e) }} · {{ eventSize(e) }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <footer>
+        <a routerLink="/events" (click)="eventsOpen.set(false)">Add or edit events</a>
+        <button type="button" (click)="eventsOpen.set(false)">Cancel</button>
+      </footer>
+    </div>
+  </dialog>
+}

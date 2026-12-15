@@ -70,6 +70,7 @@ The feature definition, as given by Brian on 2026-12-14. The UI and TypeScript m
 - There is no export or print view of the race log for now. Getting it out of the app is decided once the backend keeps it.
 - There is no maximum stint length or drive time limit. The board shows the stint time and the crew watches it.
 - Each car on the pit wall can be collapsed with the arrow beside its number. A collapsed car shows the head line, when to pit, a Log stop button, a short form of the unrecorded fuel alert, and the three timeline lanes. The range sources, corrections, the other buttons and the figures under the timeline are hidden. The choice is kept in the browser (`localStorage`), per car.
+- The top header of the app shows the active event by name on every page. Clicking it opens a dialog that lists the team's events with their dates, sessions and cars, and picking one makes it active (`PitStore.selectEvent`). The event opens on the session running now, else the next one to start, else its last one. The dialog links to the Events page for adding and editing.
 - A race is set up by hand, inside an event. See "Events and sessions" below.
 
 ## Events and sessions

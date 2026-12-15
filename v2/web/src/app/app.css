@@ -15,3 +15,33 @@ nav a.active { color: #fff; border-bottom: 2px solid #e5484d; }
 main { padding: 1rem; }
 .muted { color: #888; }
 .error { color: #e5484d; }
+
+.bar .event {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-left: 0.5rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+}
+.bar .event .k { color: #9c9c9c; font-size: 0.75rem; }
+.pick { padding: 0.8rem 1rem 1rem; }
+.pick ul { list-style: none; margin: 0 0 0.8rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.pick li button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+}
+.pick li button:hover:not(:disabled) { border-color: #5a5a5a; }
+.pick li button.on { border-color: var(--ink); }
+.pick li button:disabled { opacity: 0.5; cursor: default; }
+.pick .name { font-weight: 600; }
+.pick .meta { color: var(--ink-2); font-size: 0.8rem; }
+.pick .tag { margin-left: 0.4rem; padding: 0 0.3rem; border-radius: 3px; background: #3d3d3d; font-size: 0.7rem; font-weight: 400; }
+.pick footer { align-items: center; }
+.pick footer a { margin-right: auto; color: var(--ink); font-size: 0.85rem; }

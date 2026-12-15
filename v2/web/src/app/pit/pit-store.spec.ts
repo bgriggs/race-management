@@ -234,6 +234,31 @@ describe('PitStore sessions', () => {
     expect(store.flags()).toHaveLength(2);
   });
 
+  it('makes another event the active one', () => {
+    const store = new PitStore();
+    const first = store.event();
+    const starts = Date.now() + 86_400_000;
+    store.saveEvent({
+      ...first,
+      id: 'event-2',
+      name: 'Second event',
+      pitFuel: [],
+      sessions: [
+        { ...first.sessions[0], id: 'e2-practice', eventId: 'event-2', startsAt: starts },
+        { ...first.sessions[0], id: 'e2-race', eventId: 'event-2', startsAt: starts + 3_600_000 },
+      ],
+    });
+    expect(store.event().id).toBe(first.id);
+
+    store.selectEvent('event-2');
+    expect(store.event().name).toBe('Second event');
+    // It opens on the next session to start.
+    expect(store.session().id).toBe('e2-practice');
+
+    store.selectEvent('nope');
+    expect(store.event().id).toBe('event-2');
+  });
+
   it('logs a stop at an earlier time than now', () => {
     const store = new PitStore();
     store.selectSession('practice-1');
